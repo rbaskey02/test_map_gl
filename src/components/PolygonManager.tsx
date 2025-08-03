@@ -1,5 +1,5 @@
 'use client';
-import { useAppStore, type ColorRule } from '@/store/useAppStore';
+import { usePolygonStore, type ColorRule } from '@/store/usePolygonStore';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from './ui/button';
 import { Trash2, Plus, Palette } from 'lucide-react';
@@ -7,16 +7,14 @@ import { Input } from './ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { ScrollArea } from './ui/scroll-area';
 import { Separator } from './ui/separator';
+import PolygonList from './PolygonList';
 
 export default function PolygonManager() {
   const {
     polygons,
     activePolygonId,
-    setActivePolygonId,
-    removePolygon,
     updatePolygonRules,
-    updatePolygonColor,
-  } = useAppStore();
+  } = usePolygonStore();
   
   const activePolygon = activePolygonId ? polygons[activePolygonId] : null;
 
@@ -46,49 +44,9 @@ export default function PolygonManager() {
     updatePolygonRules(activePolygon.id, newRules);
   };
 
-  const polygonList = Object.values(polygons);
-
   return (
     <div className="p-4 space-y-4">
-      <Card>
-        <CardHeader>
-          <CardTitle>Polygons</CardTitle>
-          <CardDescription>
-            {polygonList.length > 0 ? 'Select a polygon to manage its rules.' : 'Draw a polygon on the map to begin.'}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ScrollArea className="h-48">
-            <div className="space-y-2">
-              {polygonList.map((p) => (
-                <div
-                  key={p.id}
-                  onClick={() => setActivePolygonId(p.id)}
-                  className={`flex items-center justify-between p-2 rounded-md cursor-pointer transition-colors ${
-                    activePolygonId === p.id ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/50'
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <Palette className="h-4 w-4" style={{ color: p.color }} />
-                    <span className="font-mono text-xs">ID: {p.id.substring(0, 8)}...</span>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      removePolygon(p.id);
-                    }}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              ))}
-            </div>
-          </ScrollArea>
-        </CardContent>
-      </Card>
+      <PolygonList />
 
       {activePolygon && (
         <Card>

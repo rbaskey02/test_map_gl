@@ -1,19 +1,21 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useAppStore } from '@/store/useAppStore';
-import { fetchTemperatureData } from '@/lib/meteo';
-import { getColorFromRules } from '@/lib/color';
+import { usePolygonStore } from '@/store/usePolygonStore';
+import { useTimelineStore } from '@/store/useTimelineStore';
+import { fetchTemperatureData } from '@/utils/apiUtils';
+import { getColorFromRules } from '@/utils/colorUtils';
 import { updateDataAverages } from '@/ai/flows/intelligent-data-refresh';
 import { subDays, addDays, startOfDay } from 'date-fns';
 import { centroid } from '@turf/turf';
 
-import MeteoMap from './MeteoMap';
-import Timeline from './Timeline';
-import AppSidebar from './AppSidebar';
+import InteractiveMap from './InteractiveMap';
+import TimelineSlider from './TimelineSlider';
+import Sidebar from './Sidebar';
 
 export default function Dashboard() {
-  const { polygons, timelineRange, updatePolygonData, updatePolygonColor } = useAppStore();
+  const { polygons, updatePolygonData, updatePolygonColor } = usePolygonStore();
+  const { timelineRange } = useTimelineStore();
   const [isMounted, setIsMounted] = useState(false);
 
   useEffect(() => {
@@ -28,7 +30,7 @@ export default function Dashboard() {
 
     const [startHour, endHour] = timelineRange;
 
-    const fetchAndUpdateData = async (polygonState: ReturnType<typeof useAppStore.getState>['polygons'][string]) => {
+    const fetchAndUpdateData = async (polygonState: ReturnType<typeof usePolygonStore.getState>['polygons'][string]) => {
       const center = centroid(polygonState.geojson);
       const [longitude, latitude] = center.geometry.coordinates;
 
@@ -75,11 +77,11 @@ export default function Dashboard() {
   return (
     <div className="relative h-screen w-screen flex flex-col bg-background">
       <header className="flex-shrink-0">
-        <Timeline />
+        <TimelineSlider />
       </header>
       <main className="flex-grow relative">
-        <MeteoMap />
-        <AppSidebar />
+        <InteractiveMap />
+        <Sidebar />
       </main>
     </div>
   );

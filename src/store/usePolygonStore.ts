@@ -21,11 +21,9 @@ export type PolygonState = {
   color: string;
 };
 
-interface AppState {
-  timelineRange: [number, number];
+interface PolygonStateStore {
   polygons: Record<string, PolygonState>;
   activePolygonId: string | null;
-  setTimelineRange: (range: [number, number]) => void;
   addPolygon: (polygon: PolygonState) => void;
   removePolygon: (id: string) => void;
   updatePolygonData: (id: string, data: { rawHourlyData: number[], currentAverage: number, color: string }) => void;
@@ -34,22 +32,20 @@ interface AppState {
   updatePolygonColor: (id: string, color: string) => void;
 }
 
-export const useAppStore = create<AppState>()(
+export const usePolygonStore = create<PolygonStateStore>()(
   persist(
     (set) => ({
-      timelineRange: [0, 24],
       polygons: {},
       activePolygonId: null,
-      setTimelineRange: (range) => set({ timelineRange: range }),
       addPolygon: (polygon) =>
         set(
-          produce((state: AppState) => {
+          produce((state: PolygonStateStore) => {
             state.polygons[polygon.id] = polygon;
           })
         ),
       removePolygon: (id) =>
         set(
-          produce((state: AppState) => {
+          produce((state: PolygonStateStore) => {
             delete state.polygons[id];
             if (state.activePolygonId === id) {
               state.activePolygonId = null;
@@ -58,7 +54,7 @@ export const useAppStore = create<AppState>()(
         ),
       updatePolygonData: (id, data) =>
         set(
-          produce((state: AppState) => {
+          produce((state: PolygonStateStore) => {
             if (state.polygons[id]) {
               state.polygons[id].rawHourlyData = data.rawHourlyData;
               state.polygons[id].currentAverage = data.currentAverage;
@@ -69,7 +65,7 @@ export const useAppStore = create<AppState>()(
       setActivePolygonId: (id) => set({ activePolygonId: id }),
       updatePolygonRules: (id, rules) =>
         set(
-          produce((state: AppState) => {
+          produce((state: PolygonStateStore) => {
             if (state.polygons[id]) {
               state.polygons[id].rules = rules;
             }
@@ -77,7 +73,7 @@ export const useAppStore = create<AppState>()(
         ),
       updatePolygonColor: (id, color) =>
         set(
-          produce((state: AppState) => {
+          produce((state: PolygonStateStore) => {
             if (state.polygons[id]) {
               state.polygons[id].color = color;
             }
@@ -85,7 +81,7 @@ export const useAppStore = create<AppState>()(
         ),
     }),
     {
-      name: 'meteo-mapper-storage',
+      name: 'meteo-mapper-polygon-storage',
       storage: createJSONStorage(() => localStorage),
     }
   )

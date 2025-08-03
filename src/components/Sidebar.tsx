@@ -12,7 +12,7 @@ import { Button } from './ui/button';
 import { PanelRightOpen } from 'lucide-react';
 import PolygonManager from './PolygonManager';
 
-export default function AppSidebar() {
+export default function Sidebar() {
   return (
     <Sheet>
       <SheetTrigger asChild>

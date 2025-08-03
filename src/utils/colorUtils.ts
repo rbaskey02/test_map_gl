@@ -1,4 +1,4 @@
-import type { ColorRule } from '@/store/useAppStore';
+import type { ColorRule } from '@/store/usePolygonStore';
 
 const DEFAULT_COLOR = '#808080'; // Gray
 

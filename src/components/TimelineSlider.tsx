@@ -3,26 +3,18 @@
 import { useState, useEffect } from 'react';
 import { Slider } from '@/components/ui/slider';
 import { Card, CardContent } from '@/components/ui/card';
-import { useAppStore } from '@/store/useAppStore';
-import { subDays, addHours, format, startOfDay } from 'date-fns';
+import { useTimelineStore } from '@/store/useTimelineStore';
+import { formatLabel } from '@/utils/dateUtils';
 
-const TOTAL_HOURS = 30 * 24; // 720 hours
 
-export default function Timeline() {
-  const { timelineRange, setTimelineRange } = useAppStore();
+export default function TimelineSlider() {
+  const { timelineRange, setTimelineRange } = useTimelineStore();
   const [isMounted, setIsMounted] = useState(false);
+  const TOTAL_HOURS = 30 * 24;
 
   useEffect(() => {
     setIsMounted(true);
   }, []);
-
-  const today = startOfDay(new Date());
-  const startDate = subDays(today, 15);
-
-  const formatLabel = (value: number) => {
-    const date = addHours(startDate, value);
-    return format(date, "MMM d, HH:00");
-  };
 
   if (!isMounted) {
     return (

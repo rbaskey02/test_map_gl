@@ -3,8 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import mapboxgl from 'mapbox-gl';
 import MapboxDraw from '@mapbox/mapbox-gl-draw';
-import { useAppStore } from '@/store/useAppStore';
-import type { PolygonState } from '@/store/useAppStore';
+import { usePolygonStore, type PolygonState } from '@/store/usePolygonStore';
 import {
   Dialog,
   DialogContent,
@@ -24,12 +23,13 @@ import {
 } from '@/components/ui/select';
 import { toast } from '@/hooks/use-toast';
 import { feature } from '@turf/helpers';
+import { initializeMap, updateMapPolygons } from '@/lib/mapbox';
 
-export default function MeteoMap() {
+export default function InteractiveMap() {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map | null>(null);
   const draw = useRef<MapboxDraw | null>(null);
-  const { polygons, addPolygon, removePolygon, setActivePolygonId, activePolygonId } = useAppStore();
+  const { polygons, addPolygon, removePolygon, setActivePolygonId, activePolygonId } = usePolygonStore();
   const [isMounted, setIsMounted] = useState(false);
   const [newPolygon, setNewPolygon] = useState<any>(null);
   const [dataSource, setDataSource] = useState('temperature_2m');
@@ -38,46 +38,25 @@ export default function MeteoMap() {
 
   useEffect(() => {
     setIsMounted(true);
-    if (token) {
-      mapboxgl.accessToken = token;
-    }
-  }, [token]);
+  }, []);
 
   useEffect(() => {
     if (!isMounted || map.current || !mapContainer.current || !token) return;
 
-    map.current = new mapboxgl.Map({
-      container: mapContainer.current,
-      style: 'mapbox://styles/mapbox/streets-v12',
-      center: [77.216721, 28.644800], // Delhi
-      zoom: 11,
-      interactive: true,
-      dragPan: true,
-      zoomControl: false,
-    }).addControl(new mapboxgl.NavigationControl(), 'top-right');
-
-    draw.current = new MapboxDraw({
-      displayControlsDefault: false,
-      controls: { polygon: true, trash: true },
-      userProperties: true,
-    });
-    map.current.addControl(draw.current, 'top-left');
-
-    map.current.on('draw.create', (e) => {
-      const polygonFeature = e.features[0];
-      if (polygonFeature.geometry.type === 'Polygon' && polygonFeature.geometry.coordinates[0].length > 3 && polygonFeature.geometry.coordinates[0].length <= 13) {
-        setNewPolygon(polygonFeature);
-      } else {
-        toast({ title: "Invalid Polygon", description: "Polygons must have between 3 and 12 points.", variant: "destructive" });
-        draw.current?.delete(polygonFeature.id as string);
-      }
-    });
-
-    map.current.on('draw.delete', (e) => {
-      e.features.forEach((feat) => removePolygon(feat.id as string));
-    });
-
-    map.current.on('click', (e) => {
+    const { mapInstance, drawInstance } = initializeMap(mapContainer, token, {
+      onDrawCreate: (e) => {
+        const polygonFeature = e.features[0];
+        if (polygonFeature.geometry.type === 'Polygon' && polygonFeature.geometry.coordinates[0].length > 3 && polygonFeature.geometry.coordinates[0].length <= 13) {
+          setNewPolygon(polygonFeature);
+        } else {
+          toast({ title: "Invalid Polygon", description: "Polygons must have between 3 and 12 points.", variant: "destructive" });
+          draw.current?.delete(polygonFeature.id as string);
+        }
+      },
+      onDrawDelete: (e) => {
+        e.features.forEach((feat) => removePolygon(feat.id as string));
+      },
+      onClick: (e) => {
         const features = map.current?.queryRenderedFeatures(e.point, { layers: Object.keys(polygons).map(id => `${id}-layer`) });
         if(features && features.length > 0) {
             const featureId = features[0].properties?.id;
@@ -85,59 +64,21 @@ export default function MeteoMap() {
         } else {
             setActivePolygonId(null);
         }
+      }
     });
+
+    map.current = mapInstance;
+    draw.current = drawInstance;
 
     return () => {
       map.current?.remove();
       map.current = null;
     };
-  }, [isMounted, polygons, removePolygon, setActivePolygonId, token]);
+  }, [isMounted, token, polygons, removePolygon, setActivePolygonId]);
 
   useEffect(() => {
     if (!map.current || !isMounted) return;
-
-    const mapInstance = map.current;
-    
-    Object.values(polygons).forEach((p: PolygonState) => {
-      const sourceId = `${p.id}-source`;
-      const layerId = `${p.id}-layer`;
-      const source = mapInstance.getSource(sourceId) as mapboxgl.GeoJSONSource;
-
-      if (source) {
-        source.setData(p.geojson);
-        mapInstance.setPaintProperty(layerId, 'fill-color', p.color);
-        mapInstance.setPaintProperty(layerId, 'fill-outline-color', activePolygonId === p.id ? '#FF9800' : '#000000');
-        mapInstance.setPaintProperty(layerId, 'fill-opacity', 0.6);
-
-      } else {
-        mapInstance.addSource(sourceId, {
-          type: 'geojson',
-          data: p.geojson,
-        });
-        mapInstance.addLayer({
-          id: layerId,
-          type: 'fill',
-          source: sourceId,
-          paint: {
-            'fill-color': p.color,
-            'fill-opacity': 0.6,
-            'fill-outline-color': '#000000',
-          },
-        });
-      }
-    });
-    
-    const renderedPolygonIds = Object.keys(polygons);
-    mapInstance.getStyle().layers.forEach(layer => {
-        if(layer.id.endsWith('-layer')) {
-            const polygonId = layer.id.replace('-layer', '');
-            if(!renderedPolygonIds.includes(polygonId)) {
-                mapInstance.removeLayer(layer.id);
-                mapInstance.removeSource(layer.id.replace('-layer', '-source'));
-            }
-        }
-    })
-
+    updateMapPolygons(map.current, polygons, activePolygonId);
   }, [polygons, isMounted, activePolygonId]);
 
   const handleSavePolygon = () => {

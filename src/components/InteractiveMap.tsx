@@ -7,7 +7,7 @@ import '@mapbox/mapbox-gl-draw/dist/mapbox-gl-draw.css';
 import { usePolygonStore } from '@/store/usePolygonStore';
 import { useTimelineStore } from '@/store/useTimelineStore';
 
-mapboxgl.accessToken = 'pk.eyJ1IjoiZ3JhcGhpY3QtZGVzaWduLWFpIiwiYSI6ImNseGo3ZHJxcjAwaGYycW95Z3N2M3NwcmoifQ.5sB3gCBLDW4bB3kALs4i-g';
+mapboxgl.accessToken = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN!;
 
 const InteractiveMap = () => {
   const mapContainer = useRef<HTMLDivElement>(null);
@@ -18,7 +18,9 @@ const InteractiveMap = () => {
   const [isMapLoaded, setIsMapLoaded] = useState(false);
 
   useEffect(() => {
-    if (mapRef.current) return; 
+    if (mapRef.current || !process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN) {
+      return;
+    }
 
     mapRef.current = new mapboxgl.Map({
       container: mapContainer.current!,
@@ -55,12 +57,12 @@ const InteractiveMap = () => {
         if (feature.geometry.type === 'Polygon') {
           if (feature.geometry.coordinates[0].length < 4) {
              alert("A polygon must have at least 3 points.");
-             draw.delete(feature.id);
+             draw.delete(feature.id as string);
              return;
           }
           if (feature.geometry.coordinates[0].length > 13) {
              alert("A polygon cannot have more than 12 points.");
-             draw.delete(feature.id);
+             draw.delete(feature.id as string);
              return;
           }
           addPolygon(feature);

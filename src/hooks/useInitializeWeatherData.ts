@@ -6,22 +6,35 @@ import { useDataSettingsStore, ColorRule } from '@/store/useDataSettingsStore';
 import { fetchWeatherData } from '@/utils/apiUtils';
 import { Feature, Polygon } from 'geojson';
 import * as turf from '@turf/turf';
-import { format, eachDayOfInterval, startOfDay, isValid, isSameDay } from 'date-fns';
+import { format, eachDayOfInterval, startOfDay, isValid, isSameDay, isAfter, endOfDay } from 'date-fns';
 import { produce } from 'immer';
 
 const applyColorRule = (value: number, rules: ColorRule[]): string => {
   const defaultColor = '#3F51B5';
 
-  const greaterThanRules = rules.filter(r => (r.operator === '>=' || r.operator === '>') && value >= r.value);
-  if (greaterThanRules.length > 0) {
-    const bestGreaterThanRule = greaterThanRules.reduce((best, current) => current.value > best.value ? current : best);
-    return bestGreaterThanRule.color;
+  const greaterThanRules = rules.filter(r => r.operator === '>' || r.operator === '>=');
+  const lessThanRules = rules.filter(r => r.operator === '<' || r.operator === '<=');
+
+  // Sort descending, so we match the highest applicable value first
+  greaterThanRules.sort((a, b) => b.value - a.value);
+  for (const rule of greaterThanRules) {
+    if (rule.operator === '>=' && value >= rule.value) {
+      return rule.color;
+    }
+    if (rule.operator === '>' && value > rule.value) {
+      return rule.color;
+    }
   }
 
-  const lessThanRules = rules.filter(r => (r.operator === '<=' || r.operator === '<') && value <= r.value);
-  if (lessThanRules.length > 0) {
-    const bestLessThanRule = lessThanRules.reduce((best, current) => current.value < best.value ? current : best);
-    return bestLessThanRule.color;
+  // Sort ascending, so we match the lowest applicable value first
+  lessThanRules.sort((a, b) => a.value - b.value);
+  for (const rule of lessThanRules) {
+    if (rule.operator === '<=' && value <= rule.value) {
+      return rule.color;
+    }
+    if (rule.operator === '<' && value < rule.value) {
+      return rule.color;
+    }
   }
   
   return defaultColor;
@@ -49,10 +62,19 @@ export const useInitializeWeatherData = () => {
               const centroid = turf.centroid(polygon as Feature<Polygon>);
               const [longitude, latitude] = centroid.geometry.coordinates;
               const variable = dataSource;
+              const today = endOfDay(new Date());
 
               let value: number | null = null;
-
+              
               if (mode === 'single') {
+                if (isAfter(selectedDate, today)) {
+                   return produce(polygon, draft => {
+                    draft.properties.dataSource = dataSource;
+                    draft.properties.value = 'Future';
+                    draft.properties.color = '#808080';
+                  });
+                }
+                
                 const fetchDate = format(selectedDate, 'yyyy-MM-dd');
                 const data = await fetchWeatherData(latitude, longitude, variable, fetchDate, fetchDate);
 
@@ -81,13 +103,22 @@ export const useInitializeWeatherData = () => {
                 let allValues: number[] = [];
                 
                 const interval = {
-                    start: startOfDay(rangeStart),
-                    end: startOfDay(rangeEnd)
+                    start: isAfter(rangeStart, today) ? today : startOfDay(rangeStart),
+                    end: isAfter(rangeEnd, today) ? today : startOfDay(rangeEnd)
+                }
+                
+                if(isAfter(interval.start, interval.end)) {
+                   return produce(polygon, draft => {
+                    draft.properties.dataSource = dataSource;
+                    draft.properties.value = 'Future';
+                    draft.properties.color = '#808080';
+                  });
                 }
 
                 const intervalDays = eachDayOfInterval(interval);
                 
                 for(const day of intervalDays) {
+                    if (isAfter(day, today)) continue;
                     const dateStr = format(day, 'yyyy-MM-dd');
                     const data = await fetchWeatherData(latitude, longitude, variable, dateStr, dateStr);
 
@@ -116,8 +147,12 @@ export const useInitializeWeatherData = () => {
                   draft.properties.color = applyColorRule(value, rules);
                   draft.properties.value = value.toFixed(2);
                 } else {
-                  draft.properties.color = '#808080'; // Default grey for no data
-                  draft.properties.value = 'N/A';
+                  if (isAfter(selectedDate, today) && mode === 'single') {
+                     draft.properties.value = 'Future';
+                  } else {
+                     draft.properties.value = 'N/A';
+                  }
+                  draft.properties.color = '#808080'; // Default grey
                 }
               });
 
@@ -143,5 +178,5 @@ export const useInitializeWeatherData = () => {
         clearTimeout(debounceTimeout.current);
       }
     };
-  }, [polygons, mode, selectedDate, selectedRange, rules, dataSource, setPolygons]);
+  }, [polygons.length, mode, selectedDate, selectedRange, rules, dataSource, setPolygons]);
 };

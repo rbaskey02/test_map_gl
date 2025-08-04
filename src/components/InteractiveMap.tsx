@@ -10,10 +10,11 @@ const InteractiveMap = () => {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map | null>(null);
   const draw = useRef<MapboxDraw | null>(null);
-  const [lng, setLng] = useState(-74.006);
-  const [lat, setLat] = useState(40.7128);
+  const [lng, setLng] = useState(77.209);
+  const [lat, setLat] = useState(28.6139);
   const [zoom, setZoom] = useState(10);
   const { addPolygon, polygons } = usePolygonStore();
+  const [isMapLoaded, setIsMapLoaded] = useState(false);
 
   useEffect(() => {
     if (map.current || !mapContainer.current) return;
@@ -22,6 +23,8 @@ const InteractiveMap = () => {
       style: 'mapbox://styles/mapbox/dark-v11',
       center: [lng, lat],
       zoom: zoom,
+      interactive: true,
+      scrollZoom: false,
     });
 
     draw.current = new MapboxDraw({
@@ -30,13 +33,29 @@ const InteractiveMap = () => {
         polygon: true,
         trash: true,
       },
+      defaultMode: 'draw_polygon',
     });
     map.current.addControl(draw.current);
+
+    map.current.on('load', () => {
+      setIsMapLoaded(true);
+    });
 
     map.current.on('draw.create', (e) => {
       const { features } = e;
       if (features.length > 0) {
         const newPolygon = features[0];
+        if (newPolygon.geometry.type === 'Polygon') {
+            const coordinates = newPolygon.geometry.coordinates[0];
+            if (coordinates.length < 4 || coordinates.length > 13) { 
+              alert('Polygons must have between 3 and 12 points.');
+              if (draw.current) {
+                draw.current.delete(newPolygon.id as string);
+              }
+              return;
+            }
+        }
+        
         const area = calculateArea(newPolygon);
         addPolygon({ ...newPolygon, properties: { ...newPolygon.properties, area } });
         if (draw.current) {
@@ -51,46 +70,43 @@ const InteractiveMap = () => {
   }, []);
 
   useEffect(() => {
-    if (!map.current) return;
+    if (!isMapLoaded || !map.current) return;
 
     const sourceId = 'polygons';
-    const source = map.current.getSource(sourceId) as mapboxgl.GeoJSONSource;
+    let source = map.current.getSource(sourceId) as mapboxgl.GeoJSONSource;
+
+    const featureCollection = {
+      type: 'FeatureCollection',
+      features: polygons,
+    };
 
     if (source) {
-      source.setData({
-        type: 'FeatureCollection',
-        features: polygons,
-      });
+      source.setData(featureCollection);
     } else {
-      map.current.on('load', () => {
-        map.current?.addSource(sourceId, {
-          type: 'geojson',
-          data: {
-            type: 'FeatureCollection',
-            features: polygons,
-          },
-        });
-        map.current?.addLayer({
-          id: 'polygons-fill',
-          type: 'fill',
-          source: sourceId,
-          paint: {
-            'fill-color': '#088',
-            'fill-opacity': 0.5,
-          },
-        });
-        map.current?.addLayer({
-          id: 'polygons-stroke',
-          type: 'line',
-          source: sourceId,
-          paint: {
-            'line-color': '#088',
-            'line-width': 2,
-          },
-        });
+      map.current.addSource(sourceId, {
+        type: 'geojson',
+        data: featureCollection,
+      });
+      map.current.addLayer({
+        id: 'polygons-fill',
+        type: 'fill',
+        source: sourceId,
+        paint: {
+          'fill-color': '#3F51B5',
+          'fill-opacity': 0.5,
+        },
+      });
+      map.current.addLayer({
+        id: 'polygons-stroke',
+        type: 'line',
+        source: sourceId,
+        paint: {
+          'line-color': '#3F51B5',
+          'line-width': 2,
+        },
       });
     }
-  }, [polygons]);
+  }, [polygons, isMapLoaded]);
 
   return <div ref={mapContainer} className="h-full w-full" />;
 };

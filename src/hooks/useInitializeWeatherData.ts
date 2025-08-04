@@ -6,7 +6,7 @@ import { useDataSettingsStore, ColorRule } from '@/store/useDataSettingsStore';
 import { fetchWeatherData } from '@/utils/apiUtils';
 import { Feature, Polygon } from 'geojson';
 import * as turf from '@turf/turf';
-import { format, eachDayOfInterval, startOfDay, isValid, isSameDay, isAfter, endOfDay } from 'date-fns';
+import { format, eachDayOfInterval, startOfDay, isValid, isSameDay, isAfter, endOfDay, isBefore, startOfHour, min, max } from 'date-fns';
 import { produce } from 'immer';
 
 const applyColorRule = (value: number, rules: ColorRule[]): string => {
@@ -62,12 +62,12 @@ export const useInitializeWeatherData = () => {
               const centroid = turf.centroid(polygon as Feature<Polygon>);
               const [longitude, latitude] = centroid.geometry.coordinates;
               const variable = dataSource;
-              const today = endOfDay(new Date());
+              const now = new Date();
 
               let value: number | null = null;
               
               if (mode === 'single') {
-                if (isAfter(selectedDate, today)) {
+                if (isAfter(selectedDate, now)) {
                    return produce(polygon, draft => {
                     draft.properties.dataSource = dataSource;
                     draft.properties.value = 'Future';
@@ -88,37 +88,38 @@ export const useInitializeWeatherData = () => {
                 }
                 
                 const { time, [variable]: values } = data.hourly;
-                const selectedTimestamp = selectedDate.toISOString().slice(0, 13);
+                const selectedTimestamp = selectedDate.toISOString().slice(0, 13); // YYYY-MM-DDTHH
                 const closestIndex = time.findIndex((t: string) => t.startsWith(selectedTimestamp));
 
                 if (closestIndex !== -1) {
                   value = values[closestIndex];
                 }
               } else {
-                const [rangeStart, rangeEnd] = selectedRange;
-                 if (!isValid(rangeStart) || !isValid(rangeEnd) || isSameDay(rangeStart, rangeEnd)) {
-                  return polygon; 
+                let [rangeStart, rangeEnd] = selectedRange;
+
+                // Clamp range to not be in the future
+                rangeStart = min([rangeStart, now]);
+                rangeEnd = min([rangeEnd, now]);
+                
+                 if (!isValid(rangeStart) || !isValid(rangeEnd) || isBefore(rangeEnd, rangeStart)) {
+                  return produce(polygon, draft => {
+                    draft.properties.dataSource = dataSource;
+                    draft.properties.value = 'Future';
+                    draft.properties.color = '#808080';
+                  }); 
                 }
 
                 let allValues: number[] = [];
                 
                 const interval = {
-                    start: isAfter(rangeStart, today) ? today : startOfDay(rangeStart),
-                    end: isAfter(rangeEnd, today) ? today : startOfDay(rangeEnd)
-                }
-                
-                if(isAfter(interval.start, interval.end)) {
-                   return produce(polygon, draft => {
-                    draft.properties.dataSource = dataSource;
-                    draft.properties.value = 'Future';
-                    draft.properties.color = '#808080';
-                  });
+                    start: startOfDay(rangeStart),
+                    end: endOfDay(rangeEnd)
                 }
 
                 const intervalDays = eachDayOfInterval(interval);
                 
                 for(const day of intervalDays) {
-                    if (isAfter(day, today)) continue;
+                    if (isAfter(day, now)) continue;
                     const dateStr = format(day, 'yyyy-MM-dd');
                     const data = await fetchWeatherData(latitude, longitude, variable, dateStr, dateStr);
 
@@ -147,7 +148,15 @@ export const useInitializeWeatherData = () => {
                   draft.properties.color = applyColorRule(value, rules);
                   draft.properties.value = value.toFixed(2);
                 } else {
-                  if (isAfter(selectedDate, today) && mode === 'single') {
+                  let isFuture = false;
+                  if (mode === 'single') {
+                    isFuture = isAfter(selectedDate, now);
+                  } else {
+                    const [rangeStart] = selectedRange;
+                    isFuture = isAfter(rangeStart, now);
+                  }
+
+                   if (isFuture) {
                      draft.properties.value = 'Future';
                   } else {
                      draft.properties.value = 'N/A';

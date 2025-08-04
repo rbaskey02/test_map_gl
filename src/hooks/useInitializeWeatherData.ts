@@ -1,14 +1,14 @@
 'use client';
 import { useEffect } from 'react';
-import { usePolygonStore, PolygonState, DataStatus } from '@/store/usePolygonStore';
+import { usePolygonStore, PolygonState, ColorRule } from '@/store/usePolygonStore';
 import { useTimelineStore } from '@/store/useTimelineStore';
 import { fetchWeatherData } from '@/utils/apiUtils';
-import { format, eachDayOfInterval, isAfter } from 'date-fns';
+import { format, isAfter, startOfHour, differenceInHours, addHours } from 'date-fns';
 import { debounce } from 'lodash';
 import center from '@turf/center';
 
-const applyColorRule = (value: number | undefined, rules: any[] = []): string => {
-  if (value === undefined) return '#CCCCCC'; // Default gray for no data
+const applyColorRule = (value: number | undefined, rules: ColorRule[] = []): string => {
+  if (value === undefined) return '#808080'; // Default gray for no data or future data
 
   const sortedRules = [...rules].sort((a, b) => {
     // For '>', sort descending to check highest values first
@@ -23,8 +23,9 @@ const applyColorRule = (value: number | undefined, rules: any[] = []): string =>
     if (rule.condition === '<' && value < rule.value) return rule.color;
     if (rule.condition === '=' && value === rule.value) return rule.color;
   }
-  return '#808080'; // Default gray
+  return '#808080'; // Default gray if no rules match
 };
+
 
 const debouncedFetch = debounce(
   async (
@@ -33,11 +34,15 @@ const debouncedFetch = debounce(
     range: [Date, Date] | undefined,
     mode: 'single' | 'range',
     dataSource: string,
-    setPolygonData: (
-      id: string | number,
-      data: Partial<Pick<PolygonState, 'dataStatus' | 'value' | 'averageValue' | 'timeSeries'>>
-    ) => void
+    setPolygonData: (id: string | number, data: Partial<PolygonState>) => void
   ) => {
+    
+    const now = new Date();
+    if (isAfter(date, now) && mode === 'single') {
+        setPolygonData(polygon.id, { dataStatus: 'future', value: undefined });
+        return;
+    }
+
     setPolygonData(polygon.id, { dataStatus: 'loading' });
 
     try {
@@ -45,53 +50,42 @@ const debouncedFetch = debounce(
       const [longitude, latitude] = polygonCenter.geometry.coordinates;
 
       let value: number | undefined;
-      let averageValue: number | undefined;
-      let timeSeries: { time: string; value: number }[] | undefined;
       
-      const today = new Date();
+      const startDate = format(range ? range[0] : date, 'yyyy-MM-dd');
+      const endDate = format(range ? range[1] : date, 'yyyy-MM-dd');
+      
+      const data = await fetchWeatherData(latitude, longitude, [dataSource], startDate, endDate);
+      
+      if (data?.hourly) {
+        if (mode === 'range' && range) {
+          const hoursInRange = differenceInHours(range[1], range[0]);
+          let total = 0;
+          let count = 0;
+          for (let i = 0; i <= hoursInRange; i++) {
+            const currentHour = startOfHour(addHours(range[0], i));
+             if (isAfter(currentHour, now)) continue;
 
-      if (mode === 'single') {
-        if (isAfter(date, today)) {
-          setPolygonData(polygon.id, { dataStatus: 'success', value: undefined }); // Future date
-          return;
-        }
-        const formattedDate = format(date, 'yyyy-MM-dd');
-        const data = await fetchWeatherData(latitude, longitude, [dataSource], formattedDate, formattedDate);
-        if (data?.hourly) {
-          const dateStr = format(date, "yyyy-MM-dd'T'HH:00");
-          const index = data.hourly.time.findIndex(t => t === dateStr);
-          if (index !== -1) {
-            value = data.hourly[dataSource][index];
-          }
-        }
-      } else if (range) {
-        const intervalDays = eachDayOfInterval({ start: range[0], end: range[1] }).filter(d => !isAfter(d, today));
-        
-        if(intervalDays.length > 0) {
-            const startDate = format(intervalDays[0], 'yyyy-MM-dd');
-            const endDate = format(intervalDays[intervalDays.length - 1], 'yyyy-MM-dd');
-
-            const data = await fetchWeatherData(latitude, longitude, [dataSource], startDate, endDate);
-            
-            if (data?.hourly) {
-                timeSeries = data.hourly.time.map((t, i) => ({
-                    time: t,
-                    value: data.hourly[dataSource][i],
-                }));
-                const sum = timeSeries.reduce((acc, curr) => acc + curr.value, 0);
-                averageValue = sum / timeSeries.length;
-                value = averageValue;
+            const hourStr = format(currentHour, "yyyy-MM-dd'T'HH:00");
+            const index = data.hourly.time.indexOf(hourStr);
+            if(index !== -1) {
+                total += data.hourly[dataSource][index];
+                count++;
             }
+          }
+          value = count > 0 ? total / count : undefined;
+
         } else {
-             value = undefined;
+            const dateStr = format(date, "yyyy-MM-dd'T'HH:00");
+            const index = data.hourly.time.indexOf(dateStr);
+            if (index !== -1) {
+                value = data.hourly[dataSource][index];
+            }
         }
       }
-
+      
       setPolygonData(polygon.id, {
         dataStatus: 'success',
-        value,
-        averageValue,
-        timeSeries,
+        value: value,
       });
 
     } catch (error) {
@@ -103,40 +97,24 @@ const debouncedFetch = debounce(
 );
 
 export const useInitializeWeatherData = () => {
-  const { polygons, setPolygonData, getPolygonColor } = usePolygonStore(state => ({
-    polygons: state.polygons,
-    setPolygonData: (id, data) => {
-       usePolygonStore.setState(immer => {
-          const p = immer.polygons.find(p => p.id === id);
-          if(p) {
-            Object.assign(p, data);
-          }
-       });
-    },
-    getPolygonColor: state.getPolygonColor
-  }));
+  const { polygons, setPolygonData, updatePolygon } = usePolygonStore();
   const { mode, selectedDate, selectedRange } = useTimelineStore();
   
   useEffect(() => {
     polygons.forEach((polygon) => {
       if (polygon.dataSource) {
+        const dateToFetch = mode === 'single' ? selectedDate : selectedRange[0];
         debouncedFetch(
           polygon,
-          selectedDate,
-          selectedRange,
+          dateToFetch,
+          mode === 'range' ? selectedRange : undefined,
           mode,
           polygon.dataSource,
-          (id, data) => usePolygonStore.setState(immer => {
-              const p = immer.polygons.find(p => p.id === id);
-              if(p) {
-                Object.assign(p, data);
-              }
-          })
+          (id, data) => updatePolygon({ id, ...data } as any)
         );
       }
     });
-  }, [polygons, selectedDate, selectedRange, mode, setPolygonData]);
+  }, [polygons, selectedDate, selectedRange, mode, updatePolygon]);
 
-  // This hook doesn't render anything itself
   return null;
 };

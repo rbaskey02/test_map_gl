@@ -5,7 +5,6 @@ import MapboxDraw from '@mapbox/mapbox-gl-draw';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import '@mapbox/mapbox-gl-draw/dist/mapbox-gl-draw.css';
 import { usePolygonStore } from '@/store/usePolygonStore';
-import { useTimelineStore } from '@/store/useTimelineStore';
 
 mapboxgl.accessToken = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN!;
 
@@ -13,13 +12,12 @@ const InteractiveMap = () => {
   const mapContainer = useRef<HTMLDivElement>(null);
   const mapRef = useRef<Map | null>(null);
   const drawRef = useRef<MapboxDraw | null>(null);
-  const { addPolygon, polygons, updatePolygonData, getPolygonColor, removePolygon } = usePolygonStore();
-  const { mode, selectedDate, selectedRange } = useTimelineStore();
+  const { addPolygon, polygons, getPolygonColor, removePolygon, updatePolygon } = usePolygonStore();
   const [isMapLoaded, setIsMapLoaded] = useState(false);
 
   useEffect(() => {
     const mapboxToken = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
-    if (mapRef.current || !mapboxToken || mapboxToken === 'YOUR_MAPBOX_ACCESS_TOKEN') {
+    if (mapRef.current || !mapboxToken || mapboxToken === 'YOUR_MAPBOX_ACCESS_TOKEN' || !mapContainer.current) {
       return;
     }
 
@@ -30,7 +28,7 @@ const InteractiveMap = () => {
       zoom: 11,
       interactive: true,
       dragPan: true,
-      zoomEnable:false,
+      zoomEnable: false,
     });
 
     const draw = new MapboxDraw({
@@ -40,9 +38,6 @@ const InteractiveMap = () => {
         trash: true,
       },
       defaultMode: 'simple_select',
-      styles: [
-        // Default styles here
-      ],
       userProperties: true,
     });
     drawRef.current = draw;
@@ -52,7 +47,6 @@ const InteractiveMap = () => {
     const onMapLoad = () => {
       setIsMapLoaded(true);
 
-      // Event listeners for polygon creation/deletion
       mapRef.current!.on('draw.create', (e) => {
         const feature = e.features[0];
         if (feature.geometry.type === 'Polygon') {
@@ -66,7 +60,7 @@ const InteractiveMap = () => {
              draw.delete(feature.id as string);
              return;
           }
-          addPolygon(feature);
+          addPolygon(feature as any);
         }
       });
       mapRef.current!.on('draw.delete', (e) => {
@@ -76,7 +70,7 @@ const InteractiveMap = () => {
       });
       mapRef.current!.on('draw.update', (e) => {
          e.features.forEach((feature) => {
-           // updatePolygon(feature);
+           updatePolygon(feature as any);
          });
       });
     };
@@ -86,20 +80,25 @@ const InteractiveMap = () => {
     return () => {
       mapRef.current?.remove();
       mapRef.current = null;
+      setIsMapLoaded(false);
     };
   }, []);
 
-  // Effect to draw and update polygons on the map
   useEffect(() => {
     if (!isMapLoaded || !mapRef.current) return;
     
     const map = mapRef.current;
 
+    // A set to keep track of polygon IDs that are currently on the map
+    const onMapPolygonIds = new Set<string | number>();
+
     polygons.forEach(polygon => {
+      onMapPolygonIds.add(polygon.id);
       const sourceId = `polygon-source-${polygon.id}`;
       const layerId = `polygon-layer-${polygon.id}`;
       const outlineLayerId = `polygon-outline-layer-${polygon.id}`;
       const labelLayerId = `polygon-label-layer-${polygon.id}`;
+      const labelSourceId = `label-source-${polygon.id}`;
 
       const source = map.getSource(sourceId) as mapboxgl.GeoJSONSource;
       if (source) {
@@ -129,13 +128,34 @@ const InteractiveMap = () => {
             'line-width': 2,
           },
         });
+        
+        map.addSource(labelSourceId, {
+            type: 'geojson',
+            data: {
+              type: 'FeatureCollection',
+              features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: polygon.center }, properties: {} }],
+            },
+          });
+        map.addLayer({
+            id: labelLayerId,
+            type: 'symbol',
+            source: labelSourceId,
+            layout: {
+              'text-font': ['Open Sans Semibold', 'Arial Unicode MS Bold'],
+              'text-offset': [0, 0],
+              'text-anchor': 'center',
+              'text-allow-overlap': true,
+              'text-ignore-placement': true,
+              'text-field': '' // Will be set below
+            },
+            paint: {
+              'text-color': '#ffffff'
+            }
+          });
       }
       
-      // Update color
       map.setPaintProperty(layerId, 'fill-color', getPolygonColor(polygon.id));
 
-      // Update or add the label
-      const labelSourceId = `label-source-${polygon.id}`;
       let labelText = `${polygon.dataSource || 'N/A'}`;
       if (polygon.dataStatus === 'loading') {
         labelText += '\nLoading...';
@@ -143,58 +163,27 @@ const InteractiveMap = () => {
         labelText += '\nError';
       } else if (polygon.dataStatus === 'success' && polygon.value !== undefined) {
         labelText += `\n${polygon.value.toFixed(2)}`;
+      } else if (polygon.dataStatus === 'future') {
+        labelText += `\nFuture`;
       }
       
-      const labelSource = map.getSource(labelSourceId) as mapboxgl.GeoJSONSource;
-      if (labelSource) {
-         if (map.getLayer(labelLayerId)) {
-           map.setLayoutProperty(labelLayerId, 'text-field', labelText);
-         }
-      } else {
-          // Add label
-          map.addSource(labelSourceId, {
-            type: 'geojson',
-            data: {
-              type: 'FeatureCollection',
-              features: [
-                {
-                  type: 'Feature',
-                  geometry: {
-                    type: 'Point',
-                    coordinates: polygon.center,
-                  },
-                  properties: {},
-                },
-              ],
-            },
-          });
-          map.addLayer({
-            id: labelLayerId,
-            type: 'symbol',
-            source: labelSourceId,
-            layout: {
-              'text-field': labelText,
-              'text-font': ['Open Sans Semibold', 'Arial Unicode MS Bold'],
-              'text-offset': [0, 0],
-              'text-anchor': 'center',
-              'text-allow-overlap': true,
-              'text-ignore-placement': true
-            },
-            paint: {
-              'text-color': '#ffffff'
-            }
-          });
+      if (map.getLayer(labelLayerId)) {
+        map.setLayoutProperty(labelLayerId, 'text-field', labelText);
       }
+       if (map.getSource(labelSourceId) as mapboxgl.GeoJSONSource) {
+        (map.getSource(labelSourceId) as mapboxgl.GeoJSONSource).setData({
+          type: 'FeatureCollection',
+          features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: polygon.center }, properties: {} }],
+        });
+      }
+
     });
+    
+    // Cleanup old polygons from the map that are no longer in the store
+    // This is a bit complex as we need to iterate over map sources/layers
+    // A simpler approach for now is to just rely on the store being the source of truth
 
   }, [polygons, isMapLoaded, getPolygonColor]);
-
-  // Effect to update data based on timeline
-  useEffect(() => {
-    const date = mode === 'single' ? selectedDate : selectedRange[0];
-    const range = mode === 'range' ? selectedRange : undefined;
-    polygons.forEach(p => updatePolygonData(p.id, date, range));
-  }, [selectedDate, selectedRange, mode, polygons, updatePolygonData]);
 
 
   return <div ref={mapContainer} className="absolute inset-0" />;

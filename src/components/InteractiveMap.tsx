@@ -18,7 +18,8 @@ const InteractiveMap = () => {
   const [isMapLoaded, setIsMapLoaded] = useState(false);
 
   useEffect(() => {
-    if (mapRef.current || !process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN) {
+    const mapboxToken = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
+    if (mapRef.current || !mapboxToken || mapboxToken === 'YOUR_MAPBOX_ACCESS_TOKEN') {
       return;
     }
 
@@ -137,11 +138,11 @@ const InteractiveMap = () => {
       const labelSourceId = `label-source-${polygon.id}`;
       let labelText = `${polygon.dataSource || 'N/A'}`;
       if (polygon.dataStatus === 'loading') {
-        labelText += '\\nLoading...';
+        labelText += '\nLoading...';
       } else if (polygon.dataStatus === 'error') {
-        labelText += '\\nError';
+        labelText += '\nError';
       } else if (polygon.dataStatus === 'success' && polygon.value !== undefined) {
-        labelText += `\\n${polygon.value.toFixed(2)}`;
+        labelText += `\n${polygon.value.toFixed(2)}`;
       }
       
       const labelSource = map.getSource(labelSourceId) as mapboxgl.GeoJSONSource;

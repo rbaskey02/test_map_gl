@@ -5,47 +5,53 @@ import { useDataSettingsStore, ColorRule } from '@/store/useDataSettingsStore';
 import { fetchWeatherData } from '@/utils/apiUtils';
 import { Feature, Polygon } from 'geojson';
 import * as turf from '@turf/turf';
-import { format, differenceInDays, addDays } from 'date-fns';
+import { format, differenceInDays, addDays, eachDayOfInterval, startOfDay } from 'date-fns';
 import { produce } from 'immer';
 
 const applyColorRule = (value: number, rules: ColorRule[]): string => {
   let matchedColor = '#3F51B5'; // Default color
 
   const sortedRules = [...rules].sort((a, b) => {
-    // Sort by value, descending for '>' operators, ascending for '<'
-    if (a.operator.startsWith('>') && b.operator.startsWith('>')) {
-      return b.value - a.value;
-    }
-    if (a.operator.startsWith('<') && b.operator.startsWith('<')) {
-      return a.value - b.value;
-    }
-    // Prioritize '>' over '<' if mixed
-    if (a.operator.startsWith('>') && b.operator.startsWith('<')) {
-      return -1;
-    }
-    if (a.operator.startsWith('<') && b.operator.startsWith('>')) {
-      return 1;
-    }
-    return a.value - b.value;
+    // A simple sort should be sufficient if we find the best match later
+    return b.value - a.value;
   });
 
-  let bestMatch: { rule: ColorRule; score: number } | null = null;
+  let bestMatch: { rule: ColorRule; matched: boolean } | null = null;
 
   for (const rule of sortedRules) {
-    let match = false;
-    if (rule.operator === '>=' && value >= rule.value) match = true;
-    else if (rule.operator === '>' && value > rule.value) match = true;
-    else if (rule.operator === '<=' && value <= rule.value) match = true;
-    else if (rule.operator === '<' && value < rule.value) match = true;
-    
-    if (match) {
-        // A simple scoring system: stricter operators get higher scores.
-        const score = rule.operator === '>' || rule.operator === '<' ? 2 : 1;
-        if (!bestMatch || score > bestMatch.score || (score === bestMatch.score && Math.abs(value - rule.value) < Math.abs(value - bestMatch.rule.value))) {
-            bestMatch = { rule, score };
-        }
+    let matched = false;
+    switch (rule.operator) {
+      case '>=':
+        if (value >= rule.value) matched = true;
+        break;
+      case '>':
+        if (value > rule.value) matched = true;
+        break;
+      case '<=':
+        if (value <= rule.value) matched = true;
+        break;
+      case '<':
+        if (value < rule.value) matched = true;
+        break;
+    }
+    if (matched) {
+      // Find the tightest bound for the match
+      if (!bestMatch || Math.abs(rule.value - value) < Math.abs(bestMatch.rule.value - value)) {
+        bestMatch = { rule, matched: true };
+      }
     }
   }
+
+  // A specific override for ">" and ">=" to pick the highest value rule that matches
+  const greaterThanRules = rules.filter(r => (r.operator === '>=' || r.operator === '>') && (value >= r.value));
+  if(greaterThanRules.length > 0){
+    const bestGreaterThanRule = greaterThanRules.reduce((best, current) => current.value > best.value ? current : best);
+     if (bestMatch && bestGreaterThanRule.value > bestMatch.rule.value) {
+        return bestGreaterThanRule.color;
+     }
+     return bestGreaterThanRule.color;
+  }
+  
 
   return bestMatch ? bestMatch.rule.color : matchedColor;
 };
@@ -98,21 +104,29 @@ export const useInitializeWeatherData = () => {
               } else {
                 const [rangeStart, rangeEnd] = selectedRange;
                 let allValues: number[] = [];
-                const startStr = format(rangeStart, 'yyyy-MM-dd');
-                const endStr = format(rangeEnd, 'yyyy-MM-dd');
-                const data = await fetchWeatherData(latitude, longitude, variable, startStr, endStr);
 
-                if (data.hourly && data.hourly[variable]) {
-                    const { time, [variable]: hourlyValues } = data.hourly;
-                    const relevantValues = time.reduce((acc: number[], t: string, index: number) => {
-                        const eventDate = new Date(t);
-                        if (eventDate >= rangeStart && eventDate <= rangeEnd) {
-                            acc.push(hourlyValues[index]);
-                        }
-                        return acc;
-                    }, []);
-                    allValues.push(...relevantValues);
+                const intervalDays = eachDayOfInterval({
+                    start: startOfDay(rangeStart),
+                    end: startOfDay(rangeEnd)
+                });
+                
+                for(const day of intervalDays) {
+                    const dateStr = format(day, 'yyyy-MM-dd');
+                    const data = await fetchWeatherData(latitude, longitude, variable, dateStr, dateStr);
+
+                    if (data.hourly && data.hourly[variable]) {
+                        const { time, [variable]: hourlyValues } = data.hourly;
+                        const relevantValues = time.reduce((acc: number[], t: string, index: number) => {
+                            const eventDate = new Date(t);
+                            if (eventDate >= rangeStart && eventDate <= rangeEnd) {
+                                acc.push(hourlyValues[index]);
+                            }
+                            return acc;
+                        }, []);
+                        allValues.push(...relevantValues);
+                    }
                 }
+
 
                 if (allValues.length > 0) {
                   const sum = allValues.reduce((acc, val) => acc + val, 0);

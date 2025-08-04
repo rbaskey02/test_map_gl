@@ -19,9 +19,15 @@ export const fetchWeatherData = async (
   try {
     const response = await fetch(url);
     if (!response.ok) {
-      const errorBody = await response.json();
+      let errorBody;
+      try {
+        errorBody = await response.json();
+      } catch (e) {
+        errorBody = await response.text();
+      }
       console.error('API Error:', errorBody);
-      throw new Error(`Network response was not ok: ${response.statusText}`);
+      const reason = (typeof errorBody === 'object' && errorBody.reason) ? errorBody.reason : response.statusText;
+      throw new Error(`Network response was not ok: ${reason}`);
     }
     return await response.json();
   } catch (error) {

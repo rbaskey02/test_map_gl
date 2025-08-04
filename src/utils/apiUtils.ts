@@ -1,0 +1,15 @@
+// This file can be used for API utility functions.
+// For example, fetching data from external services.
+
+export const fetchData = async (url: string) => {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error('Network response was not ok');
+    }
+    return await response.json();
+  } catch (error) {
+    console.error('Failed to fetch data:', error);
+    throw error;
+  }
+};

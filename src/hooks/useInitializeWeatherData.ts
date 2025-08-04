@@ -49,8 +49,8 @@ const debouncedFetch = debounce(
         results.forEach((data, i) => {
           if (data?.hourly) {
             const day = validDays[i];
-            const startHour = (isEqual(day, range[0])) ? range[0].getHours() : 0;
-            const endHour = (isEqual(day, range[1])) ? range[1].getHours() : 23;
+            const startHour = (isEqual(startOfHour(day), startOfHour(range[0]))) ? range[0].getHours() : 0;
+            const endHour = (isEqual(startOfHour(day), startOfHour(range[1]))) ? range[1].getHours() : 23;
             
             for (let h = startHour; h <= endHour; h++) {
                 const currentHour = addHours(startOfHour(day), h);
@@ -98,16 +98,6 @@ export const useInitializeWeatherData = () => {
   const { mode, selectedDate, selectedRange } = useTimelineStore();
   
   useEffect(() => {
-    const polygonsToUpdate = polygons.filter(p => {
-        if (!p.dataSource) return false;
-        
-        const dateToProcess = mode === 'single' ? selectedDate : selectedRange[0];
-        
-        // This is a simple check. More complex logic might be needed to avoid unnecessary fetches
-        // if only the date changes but the data for that polygon at that date is already fresh.
-        return p.dataStatus === 'idle' || p.dataStatus === 'error'; 
-    });
-
     polygons.forEach((polygon) => {
        if (polygon.dataSource) {
         const dateToFetch = mode === 'single' ? selectedDate : selectedRange[0];

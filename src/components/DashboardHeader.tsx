@@ -63,14 +63,15 @@ export default function DashboardHeader() {
         if (mode === 'single') {
           setSelectedDate(addHours(selectedDate, 1));
         } else {
-          // If you want range to animate as well
            const newStart = addHours(selectedRange[0], 1);
            const newEnd = addHours(selectedRange[1], 1);
            if (newEnd <= endDate) {
              setSelectedRange([newStart, newEnd]);
+           } else {
+             setIsPlaying(false);
            }
         }
-      }, 1000); // Change speed here
+      }, 200); 
     }
     return () => {
       if (interval) clearInterval(interval);

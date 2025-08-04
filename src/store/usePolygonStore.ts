@@ -75,9 +75,9 @@ export const usePolygonStore = create<PolygonStore>()(
       selectedPolygonId: null,
       colorRules: {
         'temperature_2m': [
-            { condition: '>', value: 25, color: '#FF6347' }, // Tomato Red for hot
-            { condition: '>', value: 15, color: '#FFD700' }, // Gold for warm
-            { condition: '<', value: 0, color: '#00BFFF' }, // Deep Sky Blue for cold
+            { condition: '>', value: 30, color: '#FF6347' }, // Tomato Red for hot
+            { condition: '>', value: 20, color: '#FFD700' }, // Gold for warm
+            { condition: '<', value: 0, color: '#00BFFF' }, // Deep Sky Blue for freezing
             { condition: '<', value: 10, color: '#ADD8E6' }, // Light Blue for cool
         ]
       },
@@ -130,9 +130,11 @@ export const usePolygonStore = create<PolygonStore>()(
       },
       getPolygonColor: (id) => {
         const polygon = get().polygons.find(p => p.id === id);
-        if (!polygon) return '#808080';
-        if (polygon.dataStatus === 'future') return '#999999'; 
-        if (polygon.dataStatus !== 'success') return '#808080';
+        if (!polygon) return '#808080'; // Default gray
+        if (polygon.dataStatus === 'future') return '#9E9E9E'; // Lighter gray for future
+        if (polygon.dataStatus === 'loading') return '#607D8B'; // Blue gray for loading
+        if (polygon.dataStatus === 'error') return '#D32F2F'; // Red for error
+        if (polygon.dataStatus !== 'success' || polygon.value === undefined) return '#808080';
         
         const rules = get().colorRules[polygon.dataSource] || [];
         return applyColorRule(polygon.value, rules);

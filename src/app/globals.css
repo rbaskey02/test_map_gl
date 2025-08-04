@@ -34,7 +34,7 @@ body {
     --foreground: 210 40% 98%;
     --card: 220 26% 16%;
     --card-foreground: 210 40% 98%;
-    --popover: 220 26% 11%;
+    --popover: 220 26% 16%;
     --popover-foreground: 210 40% 98%;
     --primary: 231 48% 48%; /* #3F51B5 */
     --primary-foreground: 210 40% 98%;
@@ -60,3 +60,26 @@ body {
     @apply bg-background text-foreground;
   }
 }
+
+.mapboxgl-popup-content {
+    background-color: hsl(var(--popover));
+    color: hsl(var(--popover-foreground));
+    border-radius: var(--radius);
+    padding: 10px 15px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    font-family: var(--font-inter), sans-serif;
+}
+
+.mapboxgl-popup-anchor-bottom .mapboxgl-popup-tip {
+  border-top-color: hsl(var(--popover));
+}
+.mapboxgl-popup-anchor-top .mapboxgl-popup-tip {
+  border-bottom-color: hsl(var(--popover));
+}
+.mapboxgl-popup-anchor-left .mapboxgl-popup-tip {
+  border-right-color: hsl(var(--popover));
+}
+.mapboxgl-popup-anchor-right .mapboxgl-popup-tip {
+  border-left-color: hsl(var(--popover));
+}
+

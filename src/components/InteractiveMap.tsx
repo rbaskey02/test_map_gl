@@ -10,6 +10,7 @@ const InteractiveMap = () => {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map | null>(null);
   const draw = useRef<MapboxDraw | null>(null);
+  const popup = useRef<mapboxgl.Popup | null>(null);
   const { addPolygon, removePolygon, polygons } = usePolygonStore();
   const [isMapLoaded, setIsMapLoaded] = useState(false);
 
@@ -72,6 +73,46 @@ const InteractiveMap = () => {
         });
       }
     });
+
+    map.current.on('mouseenter', 'polygons-fill', (e) => {
+      if (!map.current || !e.features || e.features.length === 0) return;
+  
+      map.current.getCanvas().style.cursor = 'pointer';
+  
+      const feature = e.features[0];
+      const coordinates = e.lngLat;
+      const { properties } = feature;
+      const { dataSource, value, area } = properties || {};
+  
+      const description = `
+        <div class="text-foreground">
+          <strong class="font-semibold">Polygon ${String(feature.id).slice(0, 5)}</strong>
+          <p class="text-xs text-muted-foreground">${dataSource || 'No data source'}</p>
+          <hr class="my-1 border-border" />
+          <p><strong>Value:</strong> ${value || 'N/A'}</p>
+          <p><strong>Area:</strong> ${area ? `${Number(area).toFixed(2)} km²` : 'N/A'}</p>
+        </div>
+      `;
+  
+      popup.current = new mapboxgl.Popup({ 
+          closeButton: false,
+          offset: 25,
+          className: 'mapbox-popup-content'
+        })
+        .setLngLat(coordinates)
+        .setHTML(description)
+        .addTo(map.current);
+    });
+  
+    map.current.on('mouseleave', 'polygons-fill', () => {
+      if (map.current) {
+        map.current.getCanvas().style.cursor = '';
+      }
+      if (popup.current) {
+        popup.current.remove();
+        popup.current = null;
+      }
+    });
     
     return () => {
       map.current?.off('load', onMapLoad);
@@ -128,7 +169,7 @@ const InteractiveMap = () => {
     }
   }, [polygons, isMapLoaded]);
 
-  return <div ref={mapContainer} className="h-full w-full" style={{ height: '100vh' }} />;
+  return <div ref={mapContainer} className="h-full w-full" />;
 };
 
 export default InteractiveMap;

@@ -19,8 +19,13 @@ export default function DashboardHeader() {
     setMode,
     setSelectedDate,
     setSelectedRange,
-    
   } = useTimelineStore();
+  
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
 
   const totalHours = differenceInHours(endDate, startDate);
   const getHourOffset = (date: Date) => differenceInHours(date, startDate);
@@ -41,18 +46,19 @@ export default function DashboardHeader() {
       ? [getHourOffset(selectedRange[0]), getHourOffset(selectedRange[1])]
       : getHourOffset(selectedDate);
 
-  const formattedDate =
+  const formattedDate = isClient ? (
     mode === 'single'
       ? format(selectedDate, 'MMM d, yyyy, h:mm a')
       : `${format(selectedRange[0], 'MMM d, h a')} - ${format(
           selectedRange[1],
           'MMM d, h a'
-        )}`;
+        )}`
+    ) : '';
 
   // Animation logic
   useEffect(() => {
     let interval: NodeJS.Timeout | null = null;
-    if (isPlaying) {
+    if (isPlaying && isClient) {
       interval = setInterval(() => {
         if (mode === 'single') {
           setSelectedDate(addHours(selectedDate, 1));
@@ -69,7 +75,7 @@ export default function DashboardHeader() {
     return () => {
       if (interval) clearInterval(interval);
     };
-  }, [isPlaying, mode, selectedDate, selectedRange, setSelectedDate, setSelectedRange, endDate]);
+  }, [isPlaying, mode, selectedDate, selectedRange, setSelectedDate, setSelectedRange, endDate, isClient]);
 
 
   return (
@@ -140,20 +146,24 @@ export default function DashboardHeader() {
       </div>
 
       <div className="relative pt-2 px-2">
-        <Slider
-          min={0}
-          max={totalHours}
-          value={sliderValue}
-          onChange={handleSliderChange}
-          range={mode === 'range'}
-          step={1}
-        />
-        <div className="flex justify-between text-xs text-muted-foreground mt-2">
-          <span>{format(startDate, 'MMM d, yyyy')}</span>
-          <span>{format(endDate, 'MMM d, yyyy')}</span>
-        </div>
+      {isClient && (
+        <>
+          <Slider
+            min={0}
+            max={totalHours}
+            value={sliderValue}
+            onChange={handleSliderChange}
+            range={mode === 'range'}
+            step={1}
+          />
+          <div className="flex justify-between text-xs text-muted-foreground mt-2">
+            <span>{format(startDate, 'MMM d, yyyy')}</span>
+            <span>{format(endDate, 'MMM d, yyyy')}</span>
+          </div>
+        </>
+      )}
       </div>
-       <div className="text-center text-sm font-medium text-primary pt-1">
+       <div className="text-center text-sm font-medium text-primary pt-1 h-5">
           <span>{formattedDate}</span>
         </div>
     </div>

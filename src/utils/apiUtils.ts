@@ -23,11 +23,23 @@ export const fetchWeatherData = async (
       try {
         errorBody = await response.json();
       } catch (e) {
-        errorBody = await response.text();
+        // If parsing JSON fails, the body might not be JSON or could be empty.
+        // We will rely on the status text in this case.
+        errorBody = null;
       }
-      console.error('API Error:', errorBody);
-      const reason = (typeof errorBody === 'object' && errorBody.reason) ? errorBody.reason : response.statusText;
-      throw new Error(`Network response was not ok: ${reason}`);
+      
+      // Use the reason from the API response if available, otherwise use the HTTP status text.
+      const reason = (errorBody && typeof errorBody === 'object' && 'reason' in errorBody) 
+        ? (errorBody as {reason: string}).reason 
+        : response.statusText;
+
+      console.error(`API Error: ${reason}`, {
+        status: response.status,
+        url: url,
+        responseBody: errorBody,
+      });
+
+      throw new Error(`Network response was not ok: ${reason || `status ${response.status}`}`);
     }
     return await response.json();
   } catch (error) {

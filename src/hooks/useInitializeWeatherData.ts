@@ -5,37 +5,49 @@ import { useDataSettingsStore, ColorRule } from '@/store/useDataSettingsStore';
 import { fetchWeatherData } from '@/utils/apiUtils';
 import { Feature, Polygon } from 'geojson';
 import * as turf from '@turf/turf';
-import { format } from 'date-fns';
+import { format, differenceInDays, addDays } from 'date-fns';
 import { produce } from 'immer';
 
 const applyColorRule = (value: number, rules: ColorRule[]): string => {
   let matchedColor = '#3F51B5'; // Default color
 
   const sortedRules = [...rules].sort((a, b) => {
-    // Prioritize stricter operators (>, <) over inclusive ones (>=, <=)
-    const opPriority = (op: string) => (op === '>' || op === '<' ? 1 : 0);
-    if (opPriority(a.operator) !== opPriority(b.operator)) {
-      return opPriority(b.operator) - opPriority(a.operator);
-    }
-    // For rules with same operator type, sort by value
-    if (a.operator.startsWith('>')) {
+    // Sort by value, descending for '>' operators, ascending for '<'
+    if (a.operator.startsWith('>') && b.operator.startsWith('>')) {
       return b.value - a.value;
+    }
+    if (a.operator.startsWith('<') && b.operator.startsWith('<')) {
+      return a.value - b.value;
+    }
+    // Prioritize '>' over '<' if mixed
+    if (a.operator.startsWith('>') && b.operator.startsWith('<')) {
+      return -1;
+    }
+    if (a.operator.startsWith('<') && b.operator.startsWith('>')) {
+      return 1;
     }
     return a.value - b.value;
   });
 
+  let bestMatch: { rule: ColorRule; score: number } | null = null;
+
   for (const rule of sortedRules) {
-    if (
-      (rule.operator === '>=' && value >= rule.value) ||
-      (rule.operator === '>' && value > rule.value) ||
-      (rule.operator === '<=' && value <= rule.value) ||
-      (rule.operator === '<' && value < rule.value)
-    ) {
-      return rule.color;
+    let match = false;
+    if (rule.operator === '>=' && value >= rule.value) match = true;
+    else if (rule.operator === '>' && value > rule.value) match = true;
+    else if (rule.operator === '<=' && value <= rule.value) match = true;
+    else if (rule.operator === '<' && value < rule.value) match = true;
+    
+    if (match) {
+        // A simple scoring system: stricter operators get higher scores.
+        const score = rule.operator === '>' || rule.operator === '<' ? 2 : 1;
+        if (!bestMatch || score > bestMatch.score || (score === bestMatch.score && Math.abs(value - rule.value) < Math.abs(value - bestMatch.rule.value))) {
+            bestMatch = { rule, score };
+        }
     }
   }
 
-  return matchedColor;
+  return bestMatch ? bestMatch.rule.color : matchedColor;
 };
 
 

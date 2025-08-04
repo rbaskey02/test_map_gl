@@ -2,7 +2,7 @@
 import { usePolygonStore } from '@/store/usePolygonStore';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Card, CardContent } from '@/components/ui/card';
-import { Trash2, MapPin } from 'lucide-react';
+import { Trash2, MapPin, Thermometer } from 'lucide-react';
 import { Button } from './ui/button';
 
 const PolygonList = () => {
@@ -30,7 +30,10 @@ const PolygonList = () => {
               <Card key={polygon.id} className="group transition-colors hover:bg-muted/50">
                 <CardContent className="flex items-center justify-between p-3">
                   <div className="flex items-center gap-3">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary">
+                    <div
+                      className="flex h-8 w-8 items-center justify-center rounded-md"
+                      style={{ backgroundColor: polygon.properties.color || '#3F51B530', color: polygon.properties.color || '#3F51B5' }}
+                    >
                         <MapPin className="h-5 w-5" />
                     </div>
                     <div>
@@ -40,6 +43,14 @@ const PolygonList = () => {
                       </p>
                     </div>
                   </div>
+                   <div className="flex items-center gap-2 text-sm">
+                      {polygon.properties.value && (
+                        <>
+                          <Thermometer className="h-4 w-4" style={{color: polygon.properties.color || 'currentColor'}}/>
+                          <span>{polygon.properties.value}</span>
+                        </>
+                      )}
+                    </div>
                   <Button
                     variant="ghost"
                     size="icon"

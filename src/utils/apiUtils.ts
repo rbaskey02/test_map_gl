@@ -1,15 +1,29 @@
-// This file can be used for API utility functions.
-// For example, fetching data from external services.
 
-export const fetchData = async (url: string) => {
+export const fetchWeatherData = async (
+  latitude: number,
+  longitude: number,
+  variable: string,
+  startDate: string,
+  endDate: string
+) => {
+  const params = new URLSearchParams({
+    latitude: latitude.toString(),
+    longitude: longitude.toString(),
+    hourly: variable,
+    start_date: startDate,
+    end_date: endDate,
+  });
+
+  const url = `https://archive-api.open-meteo.com/v1/archive?${params.toString()}`;
+  
   try {
     const response = await fetch(url);
     if (!response.ok) {
-      throw new Error('Network response was not ok');
+      throw new Error(`Network response was not ok: ${response.statusText}`);
     }
     return await response.json();
   } catch (error) {
-    console.error('Failed to fetch data:', error);
+    console.error('Failed to fetch weather data:', error);
     throw error;
   }
 };

@@ -1,0 +1,1 @@
+export const OPEN_METEO_API_URL = 'https://archive-api.open-meteo.com/v1/archive';

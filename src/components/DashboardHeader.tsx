@@ -1,12 +1,12 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Play, Pause, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 import { useTimelineStore } from '@/store/useTimelineStore';
 import Slider from 'rc-slider';
-import { format, differenceInHours, addHours } from 'date-fns';
+import { format, differenceInHours, addHours, startOfHour } from 'date-fns';
 
 export default function DashboardHeader() {
   const [isPlaying, setIsPlaying] = useState(false);
@@ -19,6 +19,7 @@ export default function DashboardHeader() {
     setMode,
     setSelectedDate,
     setSelectedRange,
+    
   } = useTimelineStore();
 
   const totalHours = differenceInHours(endDate, startDate);
@@ -39,7 +40,7 @@ export default function DashboardHeader() {
     mode === 'range'
       ? [getHourOffset(selectedRange[0]), getHourOffset(selectedRange[1])]
       : getHourOffset(selectedDate);
-  
+
   const formattedDate =
     mode === 'single'
       ? format(selectedDate, 'MMM d, yyyy, h:mm a')
@@ -48,9 +49,31 @@ export default function DashboardHeader() {
           'MMM d, h a'
         )}`;
 
+  // Animation logic
+  useEffect(() => {
+    let interval: NodeJS.Timeout | null = null;
+    if (isPlaying) {
+      interval = setInterval(() => {
+        if (mode === 'single') {
+          setSelectedDate(addHours(selectedDate, 1));
+        } else {
+          // If you want range to animate as well
+           const newStart = addHours(selectedRange[0], 1);
+           const newEnd = addHours(selectedRange[1], 1);
+           if (newEnd <= endDate) {
+             setSelectedRange([newStart, newEnd]);
+           }
+        }
+      }, 1000); // Change speed here
+    }
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [isPlaying, mode, selectedDate, selectedRange, setSelectedDate, setSelectedRange, endDate]);
+
 
   return (
-    <div className="rounded-lg border bg-card text-card-foreground shadow-sm p-6 space-y-4">
+    <div className="rounded-lg border bg-card text-card-foreground shadow-sm p-4 space-y-4">
        <style>{`
         .rc-slider-handle {
           border-color: hsl(var(--primary));
@@ -86,7 +109,12 @@ export default function DashboardHeader() {
           </RadioGroup>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="icon" className="h-8 w-8">
+           <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8"
+            onClick={() => handleSliderChange(mode === 'range' ? [Math.max(0, (sliderValue as number[])[0] - 1), Math.max(1, (sliderValue as number[])[1] - 1)] : Math.max(0, (sliderValue as number) - 1))}
+          >
             <ChevronsLeft />
           </Button>
           <Button
@@ -97,7 +125,12 @@ export default function DashboardHeader() {
           >
             {isPlaying ? <Pause /> : <Play />}
           </Button>
-          <Button variant="ghost" size="icon" className="h-8 w-8">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8"
+            onClick={() => handleSliderChange(mode === 'range' ? [Math.min(totalHours-1, (sliderValue as number[])[0] + 1), Math.min(totalHours, (sliderValue as number[])[1] + 1)] : Math.min(totalHours, (sliderValue as number) + 1))}
+          >
             <ChevronsRight />
           </Button>
           <span className="text-sm text-muted-foreground w-16 text-center">

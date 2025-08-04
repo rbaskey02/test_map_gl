@@ -41,18 +41,15 @@ const DataSettings = () => {
   const selectedPolygon = polygons.find((p) => p.id === selectedPolygonId);
 
   const [newRule, setNewRule] = useState({
-    dataSource: selectedPolygon?.dataSource || 'temperature_2m',
-    condition: '>',
+    condition: '>' as '>' | '<' | '=',
     value: 0,
     color: '#FF0000',
   });
 
   const handleAddRule = () => {
-    addColorRule(newRule.dataSource, {
-      condition: newRule.condition as '>' | '<' | '=',
-      value: newRule.value,
-      color: newRule.color,
-    });
+    if (selectedPolygon?.dataSource) {
+        addColorRule(selectedPolygon.dataSource, newRule);
+    }
   };
   
   const rulesForSelectedSource = selectedPolygon?.dataSource ? colorRules[selectedPolygon.dataSource] || [] : [];
@@ -95,7 +92,7 @@ const DataSettings = () => {
                 <div key={index} className="flex items-center gap-2">
                   <Select 
                     value={rule.condition}
-                    onValueChange={(val) => updateColorRule(selectedPolygon.dataSource, index, {...rule, condition: val as '>' | '<' | '='})}
+                    onValueChange={(val) => updateColorRule(selectedPolygon.dataSource!, index, {...rule, condition: val as '>' | '<' | '='})}
                   >
                     <SelectTrigger className="w-[60px]">
                       <SelectValue />
@@ -109,16 +106,16 @@ const DataSettings = () => {
                   <Input 
                     type="number"
                     value={rule.value}
-                    onChange={(e) => updateColorRule(selectedPolygon.dataSource, index, {...rule, value: parseFloat(e.target.value)})}
+                    onChange={(e) => updateColorRule(selectedPolygon.dataSource!, index, {...rule, value: parseFloat(e.target.value) || 0})}
                     className="w-[80px]"
                   />
                   <Input 
                     type="color" 
                     value={rule.color}
-                    onChange={(e) => updateColorRule(selectedPolygon.dataSource, index, {...rule, color: e.target.value})}
+                    onChange={(e) => updateColorRule(selectedPolygon.dataSource!, index, {...rule, color: e.target.value})}
                     className="w-[50px] p-1"
                   />
-                   <Button variant="ghost" size="icon" onClick={() => removeColorRule(selectedPolygon.dataSource, index)}>
+                   <Button variant="ghost" size="icon" onClick={() => removeColorRule(selectedPolygon.dataSource!, index)}>
                     <Trash className="h-4 w-4"/>
                   </Button>
                 </div>
@@ -128,7 +125,7 @@ const DataSettings = () => {
             <div className="flex items-center gap-2 pt-4 border-t">
                <Select
                   value={newRule.condition}
-                  onValueChange={(val) => setNewRule({...newRule, condition: val})}
+                  onValueChange={(val) => setNewRule({...newRule, condition: val as '>' | '<' | '='})}
                 >
                     <SelectTrigger className="w-[60px]">
                       <SelectValue />
@@ -143,7 +140,7 @@ const DataSettings = () => {
                 type="number"
                 placeholder="Value"
                 value={newRule.value}
-                onChange={(e) => setNewRule({ ...newRule, value: parseFloat(e.target.value) })}
+                onChange={(e) => setNewRule({ ...newRule, value: parseFloat(e.target.value) || 0 })}
                 className="w-[80px]"
               />
               <Input

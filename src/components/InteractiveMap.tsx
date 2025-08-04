@@ -90,10 +90,9 @@ const InteractiveMap = () => {
     const map = mapRef.current;
 
     // A set to keep track of polygon IDs that are currently on the map
-    const onMapPolygonIds = new Set<string | number>();
+    const onMapPolygonIds = new Set(Array.from(map.getStyle().layers.map(l => l.id)));
 
     polygons.forEach(polygon => {
-      onMapPolygonIds.add(polygon.id);
       const sourceId = `polygon-source-${polygon.id}`;
       const layerId = `polygon-layer-${polygon.id}`;
       const outlineLayerId = `polygon-outline-layer-${polygon.id}`;
@@ -179,11 +178,7 @@ const InteractiveMap = () => {
 
     });
     
-    // Cleanup old polygons from the map that are no longer in the store
-    // This is a bit complex as we need to iterate over map sources/layers
-    // A simpler approach for now is to just rely on the store being the source of truth
-
-  }, [polygons, isMapLoaded, getPolygonColor]);
+  }, [polygons, isMapLoaded, getPolygonColor, updatePolygon]);
 
 
   return <div ref={mapContainer} className="absolute inset-0" />;

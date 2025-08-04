@@ -22,12 +22,18 @@ export const useTimelineStore = create<TimelineState>((set) => ({
   startDate: startDate,
   endDate: endDate,
   selectedDate: now,
-  selectedRange: [now, addDays(now, 24)],
+  selectedRange: [now, addDays(now, 1)], // Default to a 1 day range
   mode: 'single',
   setMode: (mode) => set({ mode }),
   setSelectedDate: (date) => {
     const newDate = startOfHour(date);
-    set({ selectedDate: newDate });
+    if (newDate > endDate) {
+        set({ selectedDate: endDate });
+    } else if (newDate < startDate) {
+        set({ selectedDate: startDate });
+    } else {
+        set({ selectedDate: newDate });
+    }
   },
   setSelectedRange: (range) => {
     const newRange: [Date, Date] = [startOfHour(range[0]), startOfHour(range[1])];

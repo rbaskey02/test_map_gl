@@ -38,20 +38,33 @@ interface PolygonStore {
 }
 
 const applyColorRule = (value: number | undefined, rules: ColorRule[] = []): string => {
-    if (value === undefined) return '#808080'; // Default gray
-    
-    const sortedRules = [...rules].sort((a, b) => {
-        if (a.condition === '>') return b.value - a.value;
-        if (a.condition === '<') return a.value - b.value;
-        return 0;
-    });
+    if (value === undefined) return '#808080';
 
-    for (const rule of sortedRules) {
-        if (rule.condition === '>' && value > rule.value) return rule.color;
-        if (rule.condition === '<' && value < rule.value) return rule.color;
-        if (rule.condition === '=' && value === rule.value) return rule.color;
+    let matchedColor = '#808080'; // Default gray
+
+    const greaterThanRules = rules.filter(r => r.condition === '>').sort((a, b) => b.value - a.value);
+    const lessThanRules = rules.filter(r => r.condition === '<').sort((a, b) => a.value - b.value);
+    const equalToRules = rules.filter(r => r.condition === '=');
+
+    for (const rule of equalToRules) {
+        if (value === rule.value) {
+            return rule.color;
+        }
     }
-    return '#808080'; // Default gray
+
+    for (const rule of greaterThanRules) {
+        if (value > rule.value) {
+            return rule.color;
+        }
+    }
+    
+    for (const rule of lessThanRules) {
+        if (value < rule.value) {
+            return rule.color;
+        }
+    }
+
+    return matchedColor;
 };
 
 
@@ -92,9 +105,13 @@ export const usePolygonStore = create<PolygonStore>()(
       },
       updatePolygon: (polygonUpdate) => {
         set(state => {
-            const polygon = state.polygons.find(p => p.id === polygonUpdate.id);
-            if (polygon) {
-                Object.assign(polygon, polygonUpdate);
+            const polygonIndex = state.polygons.findIndex(p => p.id === polygonUpdate.id);
+            if (polygonIndex !== -1) {
+                if (polygonUpdate.feature) { // When feature is updated, recalculate center
+                    const newCenter = center(polygonUpdate.feature as Feature<Polygon>);
+                    polygonUpdate.center = newCenter.geometry.coordinates as LngLatLike;
+                }
+                Object.assign(state.polygons[polygonIndex], polygonUpdate);
             }
         });
       },
@@ -106,15 +123,17 @@ export const usePolygonStore = create<PolygonStore>()(
           const polygon = state.polygons.find((p) => p.id === id);
           if (polygon) {
             polygon.dataSource = dataSource;
-            polygon.dataStatus = 'idle';
+            polygon.dataStatus = 'idle'; // Reset status to trigger refetch
             polygon.value = undefined;
           }
         });
       },
       getPolygonColor: (id) => {
         const polygon = get().polygons.find(p => p.id === id);
-        if (!polygon || polygon.dataStatus === 'future') return '#999999'; // Special color for future dates
         if (!polygon) return '#808080';
+        if (polygon.dataStatus === 'future') return '#999999'; 
+        if (polygon.dataStatus !== 'success') return '#808080';
+        
         const rules = get().colorRules[polygon.dataSource] || [];
         return applyColorRule(polygon.value, rules);
       },

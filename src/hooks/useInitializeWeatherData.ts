@@ -1,3 +1,4 @@
+
 import { useEffect, useRef } from 'react';
 import { usePolygonStore } from '@/store/usePolygonStore';
 import { useTimelineStore } from '@/store/useTimelineStore';
@@ -5,18 +6,23 @@ import { useDataSettingsStore, ColorRule } from '@/store/useDataSettingsStore';
 import { fetchWeatherData } from '@/utils/apiUtils';
 import { Feature, Polygon } from 'geojson';
 import * as turf from '@turf/turf';
-import { format, differenceInDays, addDays, eachDayOfInterval, startOfDay, isFuture } from 'date-fns';
+import { format, eachDayOfInterval, startOfDay, isFuture, isValid } from 'date-fns';
 import { produce } from 'immer';
 
 const applyColorRule = (value: number, rules: ColorRule[]): string => {
   let matchedColor = '#3F51B5'; // Default color
 
   const sortedRules = [...rules].sort((a, b) => {
-    // A simple sort should be sufficient if we find the best match later
-    return b.value - a.value;
+    if (a.operator.startsWith('>') && b.operator.startsWith('>')) {
+      return b.value - a.value;
+    }
+    if (a.operator.startsWith('<') && b.operator.startsWith('<')) {
+      return a.value - b.value;
+    }
+    return 0;
   });
 
-  let bestMatch: { rule: ColorRule; matched: boolean } | null = null;
+  let bestMatch: ColorRule | null = null;
 
   for (const rule of sortedRules) {
     let matched = false;
@@ -35,29 +41,24 @@ const applyColorRule = (value: number, rules: ColorRule[]): string => {
         break;
     }
     if (matched) {
-      // Find the tightest bound for the match
-      if (!bestMatch || Math.abs(rule.value - value) < Math.abs(bestMatch.rule.value - value)) {
-        bestMatch = { rule, matched: true };
+      if (rule.operator.startsWith('>')) {
+         bestMatch = rule;
+         break; // Since they are sorted descending, first match is best
+      }
+       if (rule.operator.startsWith('<')) {
+         bestMatch = rule;
+         break; // Since they are sorted ascending, first match is best
       }
     }
   }
-
-  // A specific override for ">" and ">=" to pick the highest value rule that matches
-  const greaterThanRules = rules.filter(r => (r.operator === '>=' || r.operator === '>') && (value >= r.value));
-  if(greaterThanRules.length > 0){
-    const bestGreaterThanRule = greaterThanRules.reduce((best, current) => current.value > best.value ? current : best);
-     if (bestMatch && bestGreaterThanRule.value > bestMatch.rule.value) {
-        return bestGreaterThanRule.color;
-     }
-     if (bestMatch?.rule.operator.startsWith('<')) {
-        // if we have a better match with > and <, we need to compare them
-     } else {
-      return bestGreaterThanRule.color;
-     }
-  }
   
+  const greaterThanRules = rules.filter(r => (r.operator === '>=' || r.operator === '>') && (value >= r.value));
+  if (greaterThanRules.length > 0) {
+    const bestGreaterThanRule = greaterThanRules.reduce((best, current) => current.value > best.value ? current : best);
+    return bestGreaterThanRule.color;
+  }
 
-  return bestMatch ? bestMatch.rule.color : matchedColor;
+  return bestMatch ? bestMatch.color : matchedColor;
 };
 
 
@@ -114,31 +115,37 @@ export const useInitializeWeatherData = () => {
                 }
               } else {
                 const [rangeStart, rangeEnd] = selectedRange;
-                let allValues: number[] = [];
-
-                const intervalDays = eachDayOfInterval({
-                    start: startOfDay(rangeStart),
-                    end: startOfDay(rangeEnd)
-                });
-                
-                for(const day of intervalDays) {
-                    if (isFuture(day)) continue; // Skip future dates
-                    const dateStr = format(day, 'yyyy-MM-dd');
-                    const data = await fetchWeatherData(latitude, longitude, variable, dateStr, dateStr);
-
-                    if (data.hourly && data.hourly[variable]) {
-                        const { time, [variable]: hourlyValues } = data.hourly;
-                        const relevantValues = time.reduce((acc: number[], t: string, index: number) => {
-                            const eventDate = new Date(t);
-                            if (eventDate >= rangeStart && eventDate <= rangeEnd) {
-                                acc.push(hourlyValues[index]);
-                            }
-                            return acc;
-                        }, []);
-                        allValues.push(...relevantValues);
-                    }
+                 if (!isValid(rangeStart) || !isValid(rangeEnd)) {
+                  return polygon; 
                 }
 
+                let allValues: number[] = [];
+
+                const validInterval = {
+                    start: startOfDay(rangeStart),
+                    end: startOfDay(rangeEnd)
+                }
+
+                if (!isFuture(validInterval.start)) {
+                    const intervalDays = eachDayOfInterval(validInterval).filter(d => !isFuture(d));
+                    
+                    for(const day of intervalDays) {
+                        const dateStr = format(day, 'yyyy-MM-dd');
+                        const data = await fetchWeatherData(latitude, longitude, variable, dateStr, dateStr);
+
+                        if (data.hourly && data.hourly[variable]) {
+                            const { time, [variable]: hourlyValues } = data.hourly;
+                            const relevantValues = time.reduce((acc: number[], t: string, index: number) => {
+                                const eventDate = new Date(t);
+                                if (eventDate >= rangeStart && eventDate <= rangeEnd) {
+                                    acc.push(hourlyValues[index]);
+                                }
+                                return acc;
+                            }, []);
+                            allValues.push(...relevantValues);
+                        }
+                    }
+                }
 
                 if (allValues.length > 0) {
                   const sum = allValues.reduce((acc, val) => acc + val, 0);
@@ -146,17 +153,20 @@ export const useInitializeWeatherData = () => {
                 }
               }
               
-              const newPolygon = produce(polygon, draft => {
+              return produce(polygon, draft => {
                 draft.properties.dataSource = dataSource;
                 if (value !== null && !isNaN(value)) {
                   draft.properties.color = applyColorRule(value, rules);
                   draft.properties.value = value.toFixed(2);
-                } else {
+                } else if (isFuture(mode === 'single' ? selectedDate : selectedRange[0])) {
+                  draft.properties.value = 'Future';
+                  draft.properties.color = '#808080';
+                }
+                else {
                   draft.properties.color = '#808080'; // Default grey for no data
                   draft.properties.value = 'N/A';
                 }
               });
-              return newPolygon;
 
             } catch (error) {
               console.error(`Failed to process data for polygon ${polygon.id}:`, error);
@@ -173,7 +183,7 @@ export const useInitializeWeatherData = () => {
       };
 
       processData();
-    }, 500); // 500ms debounce delay
+    }, 500);
 
     return () => {
       if (debounceTimeout.current) {

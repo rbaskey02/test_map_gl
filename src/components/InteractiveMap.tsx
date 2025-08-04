@@ -5,14 +5,12 @@ import mapboxgl from '@/lib/mapbox';
 import MapboxDraw from '@mapbox/mapbox-gl-draw';
 import { usePolygonStore } from '@/store/usePolygonStore';
 import { calculateArea } from '@/utils/geometryUtils';
-import { useDataSettingsStore } from '@/store/useDataSettingsStore';
 
 const InteractiveMap = () => {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map | null>(null);
   const draw = useRef<MapboxDraw | null>(null);
   const { addPolygon, removePolygon, polygons } = usePolygonStore();
-  const { dataSource } = useDataSettingsStore();
   const [isMapLoaded, setIsMapLoaded] = useState(false);
 
   useEffect(() => {
@@ -59,7 +57,6 @@ const InteractiveMap = () => {
         }
 
         const area = calculateArea(newPolygon);
-        // The dataSource is now added in the store
         addPolygon({ ...newPolygon, properties: { ...newPolygon.properties, area } });
         if (draw.current) {
           draw.current.deleteAll();
@@ -131,7 +128,7 @@ const InteractiveMap = () => {
     }
   }, [polygons, isMapLoaded]);
 
-  return <div ref={mapContainer} className="h-full w-full" />;
+  return <div ref={mapContainer} className="h-full w-full" style={{ height: '100vh' }} />;
 };
 
 export default InteractiveMap;

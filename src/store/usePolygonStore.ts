@@ -14,7 +14,8 @@ interface PolygonState {
   polygons: PolygonFeature[];
   addPolygon: (polygon: Feature<Polygon>) => void;
   removePolygon: (id: string) => void;
-  updatePolygonProperties: (id: string, properties: any) => void;
+  updatePolygonProperties: (id: string, properties: Record<string, any>) => void;
+  setPolygons: (polygons: PolygonFeature[]) => void;
 }
 
 export const usePolygonStore = create<PolygonState>((set) => ({
@@ -23,9 +24,7 @@ export const usePolygonStore = create<PolygonState>((set) => ({
     set(
       produce((state: PolygonState) => {
         state.polygons.push({
-          ...polygon,
-          id: polygon.id as string,
-          properties: { ...polygon.properties, area: 0 },
+          ...(polygon as PolygonFeature),
         });
       })
     ),
@@ -44,4 +43,5 @@ export const usePolygonStore = create<PolygonState>((set) => ({
         }
       })
     ),
+  setPolygons: (polygons) => set({ polygons }),
 }));

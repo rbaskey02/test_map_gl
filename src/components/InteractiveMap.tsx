@@ -10,7 +10,7 @@ const InteractiveMap = () => {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map | null>(null);
   const draw = useRef<MapboxDraw | null>(null);
-  const { addPolygon, polygons } = usePolygonStore();
+  const { addPolygon, removePolygon, polygons } = usePolygonStore();
   const [isMapLoaded, setIsMapLoaded] = useState(false);
 
   useEffect(() => {
@@ -61,6 +61,15 @@ const InteractiveMap = () => {
       }
     });
 
+    map.current.on('draw.delete', (e) => {
+      const { features } = e;
+      if (features.length > 0) {
+        features.forEach((feature) => {
+          removePolygon(feature.id as string);
+        });
+      }
+    });
+
     return () => {
       map.current?.remove();
     };
@@ -89,7 +98,12 @@ const InteractiveMap = () => {
         type: 'fill',
         source: sourceId,
         paint: {
-          'fill-color': '#3F51B5',
+          'fill-color': [
+            'case',
+            ['has', 'color'],
+            ['get', 'color'],
+            '#3F51B5'
+          ],
           'fill-opacity': 0.5,
         },
       });
@@ -98,7 +112,12 @@ const InteractiveMap = () => {
         type: 'line',
         source: sourceId,
         paint: {
-          'line-color': '#3F51B5',
+          'line-color': [
+            'case',
+            ['has', 'color'],
+            ['get', 'color'],
+            '#3F51B5'
+          ],
           'line-width': 2,
         },
       });

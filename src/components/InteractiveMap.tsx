@@ -14,23 +14,25 @@ const InteractiveMap = () => {
   const [isMapLoaded, setIsMapLoaded] = useState(false);
 
   useEffect(() => {
-    if (map.current || !mapContainer.current) return; // Initialize map only once
+    if (map.current || !mapContainer.current) return;
 
-    if (!mapboxgl.accessToken) {
+    if (!process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN) {
       console.error("Mapbox access token is not set.");
       return;
     }
+    mapboxgl.accessToken = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
 
     map.current = new mapboxgl.Map({
       container: mapContainer.current,
       style: 'mapbox://styles/mapbox/dark-v11',
       center: [77.209, 28.6139],
       zoom: 10,
-      scrollZoom: false, // Disables scroll zoom as requested
+      scrollZoom: false,
     });
 
+    const currentMap = map.current;
+
     const onMapLoad = () => {
-      // Add drawing controls
       draw.current = new MapboxDraw({
         displayControlsDefault: false,
         controls: {
@@ -39,18 +41,17 @@ const InteractiveMap = () => {
         },
         defaultMode: 'draw_polygon',
       });
-      map.current!.addControl(draw.current);
+      currentMap.addControl(draw.current);
 
-      // Add polygon data source and layers
-      map.current!.addSource('polygons', {
+      currentMap.addSource('polygons', {
         type: 'geojson',
         data: {
           type: 'FeatureCollection',
-          features: polygons,
+          features: [],
         },
       });
 
-      map.current!.addLayer({
+      currentMap.addLayer({
         id: 'polygons-fill',
         type: 'fill',
         source: 'polygons',
@@ -59,13 +60,13 @@ const InteractiveMap = () => {
             'case',
             ['has', 'color'],
             ['get', 'color'],
-            '#3F51B5' // default color
+            '#3F51B5'
           ],
           'fill-opacity': 0.5,
         },
       });
 
-      map.current!.addLayer({
+      currentMap.addLayer({
         id: 'polygons-stroke',
         type: 'line',
         source: 'polygons',
@@ -74,20 +75,17 @@ const InteractiveMap = () => {
             'case',
             ['has', 'color'],
             ['get', 'color'],
-            '#3F51B5' // default color
+            '#3F51B5'
           ],
           'line-width': 2,
         },
       });
-      
-      setIsMapLoaded(true);
 
-      // Event listeners for drawing and interaction
-      map.current!.on('draw.create', (e) => {
+      currentMap.on('draw.create', (e) => {
         const feature = e.features[0];
         if (feature.geometry.type === 'Polygon') {
           const coordinates = feature.geometry.coordinates[0];
-          if (coordinates.length < 4 || coordinates.length > 13) {
+          if (coordinates.length < 4 || coordinates.length > 12) {
             alert('Polygons must have between 3 and 12 points.');
             if (draw.current) {
               draw.current.delete(feature.id as string);
@@ -101,17 +99,17 @@ const InteractiveMap = () => {
           draw.current.deleteAll();
         }
       });
-
-      map.current!.on('draw.delete', (e) => {
+      
+      currentMap.on('draw.delete', (e) => {
         e.features.forEach((feature) => {
           removePolygon(feature.id as string);
         });
       });
-
+      
       let popup: mapboxgl.Popup | null = null;
-      map.current!.on('mouseenter', 'polygons-fill', (e) => {
-        if (!map.current || !e.features || e.features.length === 0) return;
-        map.current.getCanvas().style.cursor = 'pointer';
+      currentMap.on('mouseenter', 'polygons-fill', (e) => {
+        if (!e.features || e.features.length === 0) return;
+        currentMap.getCanvas().style.cursor = 'pointer';
 
         const feature = e.features[0];
         const coordinates = e.lngLat;
@@ -133,30 +131,32 @@ const InteractiveMap = () => {
         })
           .setLngLat(coordinates)
           .setHTML(description)
-          .addTo(map.current!);
+          .addTo(currentMap);
       });
 
-      map.current!.on('mouseleave', 'polygons-fill', () => {
-        if (map.current) {
-          map.current.getCanvas().style.cursor = '';
-        }
+      currentMap.on('mouseleave', 'polygons-fill', () => {
+        currentMap.getCanvas().style.cursor = '';
         if (popup) {
           popup.remove();
           popup = null;
         }
       });
+      
+      setIsMapLoaded(true);
     };
 
-    map.current.on('load', onMapLoad);
+    currentMap.on('load', onMapLoad);
 
+    // Cleanup function
     return () => {
-      map.current?.off('load', onMapLoad);
-      map.current?.remove();
+      currentMap.off('load', onMapLoad);
+      currentMap.remove();
       map.current = null;
+      draw.current = null;
+      setIsMapLoaded(false);
     };
-  }, []); // Empty dependency array ensures this runs only once
+  }, []);
 
-  // Effect to update map data when polygons change
   useEffect(() => {
     if (!isMapLoaded || !map.current) return;
 

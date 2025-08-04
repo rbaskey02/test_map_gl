@@ -10,9 +10,6 @@ const InteractiveMap = () => {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map | null>(null);
   const draw = useRef<MapboxDraw | null>(null);
-  const [lng, setLng] = useState(77.209);
-  const [lat, setLat] = useState(28.6139);
-  const [zoom, setZoom] = useState(10);
   const { addPolygon, polygons } = usePolygonStore();
   const [isMapLoaded, setIsMapLoaded] = useState(false);
 
@@ -21,8 +18,8 @@ const InteractiveMap = () => {
     map.current = new mapboxgl.Map({
       container: mapContainer.current,
       style: 'mapbox://styles/mapbox/dark-v11',
-      center: [lng, lat],
-      zoom: zoom,
+      center: [77.209, 28.6139],
+      zoom: 10,
       interactive: true,
       scrollZoom: false,
     });

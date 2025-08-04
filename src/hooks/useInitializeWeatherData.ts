@@ -5,7 +5,7 @@ import { useDataSettingsStore, ColorRule } from '@/store/useDataSettingsStore';
 import { fetchWeatherData } from '@/utils/apiUtils';
 import { Feature, Polygon } from 'geojson';
 import * as turf from '@turf/turf';
-import { format, differenceInDays, addDays, eachDayOfInterval, startOfDay } from 'date-fns';
+import { format, differenceInDays, addDays, eachDayOfInterval, startOfDay, isFuture } from 'date-fns';
 import { produce } from 'immer';
 
 const applyColorRule = (value: number, rules: ColorRule[]): string => {
@@ -49,7 +49,11 @@ const applyColorRule = (value: number, rules: ColorRule[]): string => {
      if (bestMatch && bestGreaterThanRule.value > bestMatch.rule.value) {
         return bestGreaterThanRule.color;
      }
-     return bestGreaterThanRule.color;
+     if (bestMatch?.rule.operator.startsWith('<')) {
+        // if we have a better match with > and <, we need to compare them
+     } else {
+      return bestGreaterThanRule.color;
+     }
   }
   
 
@@ -82,6 +86,13 @@ export const useInitializeWeatherData = () => {
               let value: number | null = null;
 
               if (mode === 'single') {
+                 if (isFuture(selectedDate)) {
+                    return produce(polygon, draft => {
+                        draft.properties.dataSource = dataSource;
+                        draft.properties.value = 'Future';
+                        draft.properties.color = '#808080';
+                    });
+                }
                 const fetchDate = format(selectedDate, 'yyyy-MM-dd');
                 const data = await fetchWeatherData(latitude, longitude, variable, fetchDate, fetchDate);
 
@@ -111,6 +122,7 @@ export const useInitializeWeatherData = () => {
                 });
                 
                 for(const day of intervalDays) {
+                    if (isFuture(day)) continue; // Skip future dates
                     const dateStr = format(day, 'yyyy-MM-dd');
                     const data = await fetchWeatherData(latitude, longitude, variable, dateStr, dateStr);
 

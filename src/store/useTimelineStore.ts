@@ -1,20 +1,30 @@
 import { create } from 'zustand';
-import { addDays } from 'date-fns';
+import { subDays, addDays } from 'date-fns';
+
+type SelectionMode = 'single' | 'range';
 
 interface TimelineState {
   startDate: Date;
   endDate: Date;
   selectedDate: Date;
-  setStartDate: (date: Date) => void;
-  setEndDate: (date: Date) => void;
+  selectedRange: [Date, Date];
+  mode: SelectionMode;
+  setMode: (mode: SelectionMode) => void;
   setSelectedDate: (date: Date) => void;
+  setSelectedRange: (range: [Date, Date]) => void;
 }
 
+const now = new Date();
+const startDate = subDays(now, 15);
+const endDate = addDays(now, 15);
+
 export const useTimelineStore = create<TimelineState>((set) => ({
-  startDate: new Date(2024, 0, 1),
-  endDate: new Date(2024, 11, 31),
-  selectedDate: new Date(2024, 0, 1),
-  setStartDate: (date) => set({ startDate: date }),
-  setEndDate: (date) => set({ endDate: date }),
+  startDate: startDate,
+  endDate: endDate,
+  selectedDate: now,
+  selectedRange: [now, addDays(now, 1)],
+  mode: 'single',
+  setMode: (mode) => set({ mode }),
   setSelectedDate: (date) => set({ selectedDate: date }),
+  setSelectedRange: (range) => set({ selectedRange: range }),
 }));

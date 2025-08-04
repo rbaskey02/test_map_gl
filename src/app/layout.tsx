@@ -8,7 +8,7 @@ import '@mapbox/mapbox-gl-draw/dist/mapbox-gl-draw.css';
 const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: 'GeoAnalytics Platform',
+  title: 'MeteoMapper',
   description: 'Draw, analyze, and visualize geospatial data over time.',
 };
 

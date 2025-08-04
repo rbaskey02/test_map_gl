@@ -5,12 +5,14 @@ import mapboxgl from '@/lib/mapbox';
 import MapboxDraw from '@mapbox/mapbox-gl-draw';
 import { usePolygonStore } from '@/store/usePolygonStore';
 import { calculateArea } from '@/utils/geometryUtils';
+import { useDataSettingsStore } from '@/store/useDataSettingsStore';
 
 const InteractiveMap = () => {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map | null>(null);
   const draw = useRef<MapboxDraw | null>(null);
   const { addPolygon, removePolygon, polygons } = usePolygonStore();
+  const { dataSource } = useDataSettingsStore();
   const [isMapLoaded, setIsMapLoaded] = useState(false);
 
   useEffect(() => {
@@ -34,26 +36,29 @@ const InteractiveMap = () => {
     });
     map.current.addControl(draw.current);
 
-    map.current.on('load', () => {
+    const onMapLoad = () => {
       setIsMapLoaded(true);
-    });
+    };
+
+    map.current.on('load', onMapLoad);
 
     map.current.on('draw.create', (e) => {
       const { features } = e;
       if (features.length > 0) {
         const newPolygon = features[0];
         if (newPolygon.geometry.type === 'Polygon') {
-            const coordinates = newPolygon.geometry.coordinates[0];
-            if (coordinates.length < 4 || coordinates.length > 13) { 
-              alert('Polygons must have between 3 and 12 points.');
-              if (draw.current) {
-                draw.current.delete(newPolygon.id as string);
-              }
-              return;
+          const coordinates = newPolygon.geometry.coordinates[0];
+          if (coordinates.length < 4 || coordinates.length > 13) {
+            alert('Polygons must have between 3 and 12 points.');
+            if (draw.current) {
+              draw.current.delete(newPolygon.id as string);
             }
+            return;
+          }
         }
-        
+
         const area = calculateArea(newPolygon);
+        // The dataSource is now added in the store
         addPolygon({ ...newPolygon, properties: { ...newPolygon.properties, area } });
         if (draw.current) {
           draw.current.deleteAll();
@@ -69,8 +74,9 @@ const InteractiveMap = () => {
         });
       }
     });
-
+    
     return () => {
+      map.current?.off('load', onMapLoad);
       map.current?.remove();
     };
   }, []);

@@ -1,6 +1,7 @@
 'use client';
 import { Separator } from '@/components/ui/separator';
 import PolygonList from './PolygonList';
+import DataSettings from './DataSettings';
 import dynamic from 'next/dynamic';
 
 const TimelineSlider = dynamic(() => import('./TimelineSlider'), {
@@ -14,6 +15,8 @@ const Sidebar = () => {
         <h1 className="text-lg font-semibold">MeteoMapper</h1>
       </div>
       <div className="flex flex-1 flex-col overflow-y-auto">
+        <DataSettings />
+        <Separator />
         <PolygonList />
       </div>
       <div className="border-t">

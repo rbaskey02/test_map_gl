@@ -6,59 +6,25 @@ import { useDataSettingsStore, ColorRule } from '@/store/useDataSettingsStore';
 import { fetchWeatherData } from '@/utils/apiUtils';
 import { Feature, Polygon } from 'geojson';
 import * as turf from '@turf/turf';
-import { format, eachDayOfInterval, startOfDay, isFuture, isValid } from 'date-fns';
+import { format, eachDayOfInterval, startOfDay, isValid, isSameDay } from 'date-fns';
 import { produce } from 'immer';
 
 const applyColorRule = (value: number, rules: ColorRule[]): string => {
-  let matchedColor = '#3F51B5'; // Default color
+  const defaultColor = '#3F51B5';
 
-  const sortedRules = [...rules].sort((a, b) => {
-    if (a.operator.startsWith('>') && b.operator.startsWith('>')) {
-      return b.value - a.value;
-    }
-    if (a.operator.startsWith('<') && b.operator.startsWith('<')) {
-      return a.value - b.value;
-    }
-    return 0;
-  });
-
-  let bestMatch: ColorRule | null = null;
-
-  for (const rule of sortedRules) {
-    let matched = false;
-    switch (rule.operator) {
-      case '>=':
-        if (value >= rule.value) matched = true;
-        break;
-      case '>':
-        if (value > rule.value) matched = true;
-        break;
-      case '<=':
-        if (value <= rule.value) matched = true;
-        break;
-      case '<':
-        if (value < rule.value) matched = true;
-        break;
-    }
-    if (matched) {
-      if (rule.operator.startsWith('>')) {
-         bestMatch = rule;
-         break; // Since they are sorted descending, first match is best
-      }
-       if (rule.operator.startsWith('<')) {
-         bestMatch = rule;
-         break; // Since they are sorted ascending, first match is best
-      }
-    }
-  }
-  
-  const greaterThanRules = rules.filter(r => (r.operator === '>=' || r.operator === '>') && (value >= r.value));
+  const greaterThanRules = rules.filter(r => (r.operator === '>=' || r.operator === '>') && value >= r.value);
   if (greaterThanRules.length > 0) {
     const bestGreaterThanRule = greaterThanRules.reduce((best, current) => current.value > best.value ? current : best);
     return bestGreaterThanRule.color;
   }
 
-  return bestMatch ? bestMatch.color : matchedColor;
+  const lessThanRules = rules.filter(r => (r.operator === '<=' || r.operator === '<') && value <= r.value);
+  if (lessThanRules.length > 0) {
+    const bestLessThanRule = lessThanRules.reduce((best, current) => current.value < best.value ? current : best);
+    return bestLessThanRule.color;
+  }
+  
+  return defaultColor;
 };
 
 
@@ -87,13 +53,6 @@ export const useInitializeWeatherData = () => {
               let value: number | null = null;
 
               if (mode === 'single') {
-                 if (isFuture(selectedDate)) {
-                    return produce(polygon, draft => {
-                        draft.properties.dataSource = dataSource;
-                        draft.properties.value = 'Future';
-                        draft.properties.color = '#808080';
-                    });
-                }
                 const fetchDate = format(selectedDate, 'yyyy-MM-dd');
                 const data = await fetchWeatherData(latitude, longitude, variable, fetchDate, fetchDate);
 
@@ -115,35 +74,33 @@ export const useInitializeWeatherData = () => {
                 }
               } else {
                 const [rangeStart, rangeEnd] = selectedRange;
-                 if (!isValid(rangeStart) || !isValid(rangeEnd)) {
+                 if (!isValid(rangeStart) || !isValid(rangeEnd) || isSameDay(rangeStart, rangeEnd)) {
                   return polygon; 
                 }
 
                 let allValues: number[] = [];
-
-                const validInterval = {
+                
+                const interval = {
                     start: startOfDay(rangeStart),
                     end: startOfDay(rangeEnd)
                 }
 
-                if (!isFuture(validInterval.start)) {
-                    const intervalDays = eachDayOfInterval(validInterval).filter(d => !isFuture(d));
-                    
-                    for(const day of intervalDays) {
-                        const dateStr = format(day, 'yyyy-MM-dd');
-                        const data = await fetchWeatherData(latitude, longitude, variable, dateStr, dateStr);
+                const intervalDays = eachDayOfInterval(interval);
+                
+                for(const day of intervalDays) {
+                    const dateStr = format(day, 'yyyy-MM-dd');
+                    const data = await fetchWeatherData(latitude, longitude, variable, dateStr, dateStr);
 
-                        if (data.hourly && data.hourly[variable]) {
-                            const { time, [variable]: hourlyValues } = data.hourly;
-                            const relevantValues = time.reduce((acc: number[], t: string, index: number) => {
-                                const eventDate = new Date(t);
-                                if (eventDate >= rangeStart && eventDate <= rangeEnd) {
-                                    acc.push(hourlyValues[index]);
-                                }
-                                return acc;
-                            }, []);
-                            allValues.push(...relevantValues);
-                        }
+                    if (data.hourly && data.hourly[variable]) {
+                        const { time, [variable]: hourlyValues } = data.hourly;
+                        const relevantValues = time.reduce((acc: number[], t: string, index: number) => {
+                            const eventDate = new Date(t);
+                            if (eventDate >= rangeStart && eventDate <= rangeEnd) {
+                                acc.push(hourlyValues[index]);
+                            }
+                            return acc;
+                        }, []);
+                        allValues.push(...relevantValues);
                     }
                 }
 
@@ -158,11 +115,7 @@ export const useInitializeWeatherData = () => {
                 if (value !== null && !isNaN(value)) {
                   draft.properties.color = applyColorRule(value, rules);
                   draft.properties.value = value.toFixed(2);
-                } else if (isFuture(mode === 'single' ? selectedDate : selectedRange[0])) {
-                  draft.properties.value = 'Future';
-                  draft.properties.color = '#808080';
-                }
-                else {
+                } else {
                   draft.properties.color = '#808080'; // Default grey for no data
                   draft.properties.value = 'N/A';
                 }

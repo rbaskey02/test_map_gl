@@ -3,7 +3,11 @@ import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { PenSquare } from 'lucide-react';
 import PolygonList from './PolygonList';
-import TimelineSlider from './TimelineSlider';
+import dynamic from 'next/dynamic';
+
+const TimelineSlider = dynamic(() => import('./TimelineSlider'), {
+  ssr: false,
+});
 
 const Sidebar = () => {
   return (

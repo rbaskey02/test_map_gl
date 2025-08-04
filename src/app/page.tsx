@@ -1,5 +1,11 @@
-import InteractiveMap from '@/components/InteractiveMap';
+'use client';
+
+import dynamic from 'next/dynamic';
 import Sidebar from '@/components/Sidebar';
+
+const InteractiveMap = dynamic(() => import('@/components/InteractiveMap'), {
+  ssr: false,
+});
 
 export default function Home() {
   return (

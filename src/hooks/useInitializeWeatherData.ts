@@ -57,20 +57,21 @@ export const useInitializeWeatherData = () => {
     const processData = async () => {
       if (polygons.length === 0) return;
 
+      const { startDate, endDate } = useTimelineStore.getState();
+      const fetchStartDate = format(startDate, 'yyyy-MM-dd');
+      const fetchEndDate = format(endDate, 'yyyy-MM-dd');
+
       for (const polygon of polygons) {
         try {
           const centroid = turf.centroid(polygon as Feature<Polygon>);
           const [longitude, latitude] = centroid.geometry.coordinates;
 
-          const startDate = format(selectedRange[0], 'yyyy-MM-dd');
-          const endDate = format(selectedRange[1], 'yyyy-MM-dd');
-          
           const data = await fetchWeatherData(
             latitude,
             longitude,
             polygon.properties.dataSource,
-            startDate,
-            endDate
+            fetchStartDate,
+            fetchEndDate
           );
 
           if (!data.hourly || !data.hourly[polygon.properties.dataSource]) {
@@ -82,24 +83,31 @@ export const useInitializeWeatherData = () => {
           const { time, [polygon.properties.dataSource]: values } = data.hourly;
 
           if (mode === 'single') {
-            const selectedTimestamp = selectedDate.toISOString().slice(0, 16); 
-            const closestIndex = time.findIndex((t: string) => t.startsWith(selectedTimestamp.slice(0,13)));
+            const selectedTimestamp = selectedDate.toISOString().slice(0, 13); // Match year-month-dayTHH
+            const closestIndex = time.findIndex((t: string) => t.startsWith(selectedTimestamp));
 
             if (closestIndex !== -1) {
               value = values[closestIndex];
             }
           } else {
-            const startIndex = time.findIndex((t: string) => new Date(t) >= selectedRange[0]);
-            const endIndex = time.findIndex((t: string) => new Date(t) > selectedRange[1]);
-            const relevantValues = values.slice(startIndex, endIndex === -1 ? undefined : endIndex);
+            const rangeStart = selectedRange[0];
+            const rangeEnd = selectedRange[1];
+            
+            const relevantValues = time.reduce((acc: number[], t: string, index: number) => {
+                const eventDate = new Date(t);
+                if(eventDate >= rangeStart && eventDate <= rangeEnd) {
+                    acc.push(values[index]);
+                }
+                return acc;
+            }, []);
             
             if (relevantValues.length > 0) {
-              const sum = relevantValues.reduce((acc: number, val: number) => acc + val, 0);
+              const sum = relevantValues.reduce((acc, val) => acc + val, 0);
               value = sum / relevantValues.length;
             }
           }
           
-          if (value !== null) {
+          if (value !== null && !isNaN(value)) {
             const color = applyColorRule(value, rules);
             updatePolygonProperties(polygon.id as string, { 
               color,

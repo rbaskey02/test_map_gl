@@ -14,14 +14,18 @@ const InteractiveMap = () => {
   const [isMapLoaded, setIsMapLoaded] = useState(false);
 
   useEffect(() => {
+    if (mapRef.current || !mapContainer.current) return; // initialize map only once
+
     const mapboxToken = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
-    if (!mapboxToken || mapboxToken === 'YOUR_MAPBOX_ACCESS_TOKEN' || mapRef.current || !mapContainer.current) {
+    
+    if (!mapboxToken || mapboxToken === 'YOUR_MAPBOX_ACCESS_TOKEN') {
+      console.error("Mapbox token not found or is a placeholder. Please set NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN in your .env.local file.");
       return;
     }
 
     mapboxgl.accessToken = mapboxToken;
     mapRef.current = new mapboxgl.Map({
-      container: mapContainer.current!,
+      container: mapContainer.current,
       style: 'mapbox://styles/mapbox/dark-v11',
       center: [77.209, 28.6139],
       zoom: 11,
@@ -79,6 +83,7 @@ const InteractiveMap = () => {
       mapRef.current = null;
       setIsMapLoaded(false);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [addPolygon, removePolygon, updatePolygon]);
 
   useEffect(() => {

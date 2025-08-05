@@ -51,8 +51,9 @@ export default function Dashboard() {
       const startIndex = startHour % 24;
       const endIndex = (endHour % 24) + (Math.floor(endHour/24) - Math.floor(startHour/24)) * 24;
       const relevantData = newData.slice(startIndex, endIndex + 1);
+      const filteredNewData = relevantData.filter((value): value is number => value !== null);
 
-      if (relevantData.length === 0) {
+      if (filteredNewData.length === 0) {
         // No data for the selected range, maybe set to a default/gray color
         updatePolygonColor(polygonState.id, '#808080');
         return;
@@ -62,7 +63,7 @@ export default function Dashboard() {
         const aiResponse = await updateDataAverages({
           polygonId: polygonState.id,
           currentData: polygonState.rawHourlyData || [],
-          newData: relevantData,
+          newData: filteredNewData,
           threshold: 1.0, // Significance threshold of 1 degree change
         });
   
@@ -85,10 +86,10 @@ export default function Dashboard() {
       } catch (error) {
         console.error("AI service failed, using fallback:", error);
         // Fallback logic if AI service fails
-        const average = relevantData.reduce((a, b) => a + b, 0) / relevantData.length;
+        const average = filteredNewData.reduce((a, b) => a + b, 0) / filteredNewData.length;
         const newColor = getColorFromRules(average, polygonState.rules);
         updatePolygonData(polygonState.id, {
-          rawHourlyData: relevantData,
+          rawHourlyData: filteredNewData,
           currentAverage: average,
           color: newColor,
         });

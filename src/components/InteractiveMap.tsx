@@ -34,7 +34,7 @@ export default function InteractiveMap() {
   const [newPolygon, setNewPolygon] = useState<any>(null);
   const [dataSource, setDataSource] = useState('temperature_2m');
 
-  const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
+  const token = "pk.eyJ1Ijoib2t0b3B1c2MiLCJhIjoiY21keGUyNjU0MXhwYjJsc2FrcGZsd290eCJ9.mEjrHNxJYljQLhjVslo_iw";
 
   useEffect(() => {
     setIsMounted(true);

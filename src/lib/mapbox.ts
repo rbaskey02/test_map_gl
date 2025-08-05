@@ -31,7 +31,7 @@ export function initializeMap(
 
     const mapInstance = new mapboxgl.Map({
       container: mapContainer.current!,
-      style: 'mapbox://styles/mapbox/streets-v12',
+      style: 'mapbox://styles/mapbox/dark-v11',
       center: [77.216721, 28.644800], // Delhi
       zoom: 11,
       dragPan: true,
@@ -91,7 +91,7 @@ export function updateMapPolygons(
     if (fillSource) {
       fillSource.setData(p.geojson);
       mapInstance.setPaintProperty(fillLayerId, 'fill-color', p.color);
-      mapInstance.setPaintProperty(fillLayerId, 'fill-outline-color', activePolygonId === p.id ? '#FF9800' : '#000000');
+      mapInstance.setPaintProperty(fillLayerId, 'fill-outline-color', activePolygonId === p.id ? '#FF9800' : '#FFFFFF');
     } else {
       mapInstance.addSource(fillSourceId, { type: 'geojson', data: p.geojson });
       mapInstance.addLayer({
@@ -101,7 +101,7 @@ export function updateMapPolygons(
         paint: {
           'fill-color': p.color,
           'fill-opacity': 0.6,
-          'fill-outline-color': activePolygonId === p.id ? '#FF9800' : '#000000',
+          'fill-outline-color': activePolygonId === p.id ? '#FF9800' : '#FFFFFF',
         },
       });
     }
@@ -123,8 +123,8 @@ export function updateMapPolygons(
           'text-ignore-placement': true,
         },
         paint: {
-          'text-color': '#000000',
-          'text-halo-color': '#FFFFFF',
+          'text-color': '#FFFFFF',
+          'text-halo-color': '#000000',
           'text-halo-width': 1,
         }
       });

@@ -14,22 +14,21 @@ const InteractiveMap = () => {
   
   // This state is crucial to ensure Mapbox GL JS is only initialized on the client side.
   const [mapLoaded, setMapLoaded] = useState(false);
+  const [tokenError, setTokenError] = useState(false);
 
   useEffect(() => {
     // Prevent map from initializing on the server
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || !mapContainer.current) return;
     
     const mapboxToken = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
     if (!mapboxToken || mapboxToken === 'YOUR_MAPBOX_ACCESS_TOKEN' || mapboxToken.trim() === '') {
       console.error("Mapbox token not found or is a placeholder. Please set NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN in your .env.local file.");
-      if (mapContainer.current) {
-        mapContainer.current.innerHTML = '<div class="flex items-center justify-center h-full bg-muted-foreground/10 text-muted-foreground p-8 text-center">Map could not be loaded. Please ensure your Mapbox Access Token is configured correctly in a .env.local file.</div>';
-      }
+      setTokenError(true);
       return;
     }
 
     // Initialize map only once
-    if (mapRef.current || !mapContainer.current) return;
+    if (mapRef.current) return;
     
     mapboxgl.accessToken = mapboxToken;
 
@@ -233,6 +232,18 @@ const InteractiveMap = () => {
     });
 
   }, [polygons, mapLoaded, getPolygonColor]);
+
+  if (tokenError) {
+    return (
+        <div className="flex items-center justify-center h-full bg-destructive/10 text-destructive-foreground p-8 text-center">
+            <div className='max-w-md'>
+                <h3 className='font-bold text-lg mb-2'>Map Configuration Error</h3>
+                <p>Map could not be loaded. The Mapbox Access Token is missing or invalid.</p>
+                <p className='mt-4 text-sm'>Please create a <code className='bg-destructive/20 px-1 py-0.5 rounded'>.env.local</code> file in the root of your project and add your token:<br/><br/><code className='bg-destructive/20 px-1 py-0.5 rounded'>NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=YOUR_TOKEN_HERE</code></p>
+            </div>
+        </div>
+    );
+  }
 
   return <div ref={mapContainer} className="absolute inset-0" />;
 };

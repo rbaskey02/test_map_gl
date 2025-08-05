@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -25,7 +26,7 @@ export default function Sidebar() {
           <PanelRightOpen className="h-5 w-5" />
         </Button>
       </SheetTrigger>
-      <SheetContent side="right" className="w-[400px] sm:w-[540px] p-0">
+      <SheetContent side="right" className="w-full sm:max-w-md p-0">
         <SheetHeader className="p-6">
           <SheetTitle>MeteoMapper Controls</SheetTitle>
           <SheetDescription>

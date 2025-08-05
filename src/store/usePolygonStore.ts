@@ -1,3 +1,4 @@
+
 'use client';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
@@ -88,8 +89,18 @@ export const usePolygonStore = create<PolygonStateStore>()(
         ),
     }),
     {
-      name: 'meteo-mapper-polygon-storage',
+      name: 'meteo-mapper-polygon-storage-v2', // Changed name to avoid conflicts with old structure
       storage: createJSONStorage(() => localStorage),
+       onRehydrateStorage: (state) => {
+        console.log("Hydration starts");
+        return (state, error) => {
+          if (error) {
+            console.log("an error happened during hydration", error);
+          } else {
+            console.log("hydration finished");
+          }
+        };
+      },
     }
   )
 );

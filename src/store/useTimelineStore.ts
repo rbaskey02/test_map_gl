@@ -1,3 +1,4 @@
+
 'use client';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
@@ -20,7 +21,7 @@ export const useTimelineStore = create<TimelineState>()(
       setTimelineMode: (mode) => set({ timelineMode: mode }),
     }),
     {
-      name: 'meteo-mapper-timeline-storage',
+      name: 'meteo-mapper-timeline-storage-v2', // Changed name to avoid conflicts
       storage: createJSONStorage(() => localStorage),
     }
   )

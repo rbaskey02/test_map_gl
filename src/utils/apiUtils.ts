@@ -1,6 +1,7 @@
+
 import { format } from 'date-fns';
 
-export async function fetchTemperatureData(
+export async function fetchWeatherData(
   latitude: number,
   longitude: number,
   startDate: Date,

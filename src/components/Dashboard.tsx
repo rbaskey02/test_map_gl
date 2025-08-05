@@ -1,9 +1,10 @@
+
 'use client';
 
 import { useEffect, useState } from 'react';
 import { usePolygonStore } from '@/store/usePolygonStore';
 import { useTimelineStore } from '@/store/useTimelineStore';
-import { fetchTemperatureData } from '@/utils/apiUtils';
+import { fetchWeatherData } from '@/utils/apiUtils';
 import { getColorFromRules } from '@/utils/colorUtils';
 import { updateDataAverages } from '@/ai/flows/intelligent-data-refresh';
 import { subDays, addDays, startOfDay } from 'date-fns';
@@ -41,7 +42,7 @@ export default function Dashboard() {
         rangeEndDate = new Date();
       }
 
-      const newData = await fetchTemperatureData(latitude, longitude, rangeStartDate, rangeEndDate, polygonState.dataSource);
+      const newData = await fetchWeatherData(latitude, longitude, rangeStartDate, rangeEndDate, polygonState.dataSource);
       
       const totalHoursInRange = (endHour - startHour) + 1;
       const startIndex = startHour % 24 + Math.floor(startHour / 24) * 24 - Math.floor(startHour / 24) * 24;
@@ -50,7 +51,11 @@ export default function Dashboard() {
       const filteredNewData = relevantData.filter((value): value is number => value !== null && !isNaN(value));
 
       if (filteredNewData.length === 0) {
-        updatePolygonColor(polygonState.id, '#808080'); // Default color for no data
+        updatePolygonData(polygonState.id, {
+          rawHourlyData: [],
+          currentAverage: null,
+          color: '#808080'
+        });
         return;
       }
       

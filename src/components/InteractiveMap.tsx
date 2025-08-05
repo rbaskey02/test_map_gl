@@ -61,10 +61,11 @@ export default function InteractiveMap() {
             e.features.forEach((feat) => removePolygon(feat.id as string));
           },
           onClick: (e) => {
-            const features = map.current?.queryRenderedFeatures(e.point, { layers: Object.keys(polygons).map(id => `${id}-layer`) });
-            if(features && features.length > 0) {
-                const featureId = features[0].properties?.id;
-                setActivePolygonId(featureId);
+            const features = map.current?.queryRenderedFeatures(e.point);
+            const polygonFeature = features?.find(f => f.layer.id.endsWith('-layer'));
+
+            if(polygonFeature && polygonFeature.properties?.id) {
+                setActivePolygonId(polygonFeature.properties.id);
             } else {
                 setActivePolygonId(null);
             }
@@ -90,12 +91,12 @@ export default function InteractiveMap() {
       map.current?.remove();
       map.current = null;
     };
-  }, [isMounted, token, polygons, removePolygon, setActivePolygonId]);
+  }, [isMounted, token, removePolygon, setActivePolygonId]);
 
   useEffect(() => {
     if (!map.current || !isMounted || !map.current.isStyleLoaded()) return;
     updateMapPolygons(map.current, polygons, activePolygonId);
-  }, [polygons, isMounted, activePolygonId, map.current]);
+  }, [polygons, isMounted, activePolygonId]);
 
   const handleSavePolygon = () => {
     if (!newPolygon) return;
@@ -151,7 +152,9 @@ export default function InteractiveMap() {
           </div>
           <DialogFooter>
             <Button onClick={() => {
-              draw.current?.delete(newPolygon.id as string);
+              if (newPolygon) {
+                draw.current?.delete(newPolygon.id as string);
+              }
               setNewPolygon(null);
             }} variant="outline">Cancel</Button>
             <Button onClick={handleSavePolygon}>Save Polygon</Button>

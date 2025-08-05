@@ -14,8 +14,8 @@ const InteractiveMap = () => {
   const [tokenError, setTokenError] = useState(false);
 
   useEffect(() => {
-    if (typeof window === 'undefined' || !mapContainer.current) return;
-    
+    if (mapRef.current || !mapContainer.current) return; // Initialize map only once
+
     const mapboxToken = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
     if (!mapboxToken || mapboxToken === 'YOUR_MAPBOX_ACCESS_TOKEN' || mapboxToken.trim() === '') {
       console.error("Mapbox token not found or is a placeholder. Please set NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN in your .env.local file.");
@@ -23,8 +23,6 @@ const InteractiveMap = () => {
       return;
     }
 
-    if (mapRef.current) return;
-    
     mapboxgl.accessToken = mapboxToken;
 
     mapRef.current = new mapboxgl.Map({
@@ -49,24 +47,30 @@ const InteractiveMap = () => {
     mapRef.current.addControl(draw, 'top-left');
 
     const handleMapLoad = () => {
-      setMapLoaded(true); 
+      setMapLoaded(true);
 
       mapRef.current?.on('draw.create', (e) => {
         const feature = e.features[0];
         if (feature.geometry.type === 'Polygon') {
            if (feature.geometry.coordinates[0].length < 4) { 
              alert("A polygon must have at least 3 points.");
-             draw.delete(feature.id as string);
+             (drawRef.current as any).delete(feature.id as string);
              return;
           }
           if (feature.geometry.coordinates[0].length > 13) { 
              alert("A polygon cannot have more than 12 points.");
-             draw.delete(feature.id as string);
+             (drawRef.current as any).delete(feature.id as string);
              return;
           }
           addPolygon(feature as any);
-          const featureIds = draw.add(feature);
-          draw.changeMode('simple_select', { featureIds: [featureIds[0]] });
+          // Don't re-add to draw, it's already there.
+          // Select the new feature.
+          const featureIds = e.features.map(f => f.id);
+          setTimeout(() => {
+              if (drawRef.current) {
+                (drawRef.current as any).changeMode('simple_select', { featureIds });
+              }
+          }, 0);
           setSelectedPolygonId(feature.id as string);
         }
       });
@@ -97,7 +101,9 @@ const InteractiveMap = () => {
     return () => {
       mapRef.current?.remove();
       mapRef.current = null;
+      setMapLoaded(false);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -194,28 +200,29 @@ const InteractiveMap = () => {
       map.setLayoutProperty(labelLayerId, 'text-field', labelText);
     });
 
+    // Cleanup for removed polygons
     const currentMapSourceIds = map.getStyle().sources ? Object.keys(map.getStyle().sources) : [];
-    const polygonIdsInStore = new Set(polygons.map(p => p.id));
+    const polygonIdsInStore = new Set(polygons.map(p => `polygon-source-${p.id}`));
+    const labelIdsInStore = new Set(polygons.map(p => `label-source-${p.id}`));
     
     currentMapSourceIds.forEach(sourceId => {
-        if (sourceId.startsWith('polygon-source-') || sourceId.startsWith('label-source-')) {
-            const id = sourceId.replace('polygon-source-', '').replace('label-source-', '');
-            if (!polygonIdsInStore.has(id)) {
-                const layerId = `polygon-layer-${id}`;
-                const outlineId = `polygon-outline-layer-${id}`;
-                const labelLayerId = `polygon-label-layer-${id}`;
-                const labelSourceId = `label-source-${id}`;
-
-                if (map.getLayer(labelLayerId)) map.removeLayer(labelLayerId);
-                if (map.getLayer(outlineId)) map.removeLayer(outlineId);
-                if (map.getLayer(layerId)) map.removeLayer(layerId);
-                if (map.getSource(labelSourceId)) map.removeSource(labelSourceId);
-                if (map.getSource(sourceId)) map.removeSource(sourceId);
-            }
+        if (sourceId.startsWith('polygon-source-') && !polygonIdsInStore.has(sourceId)) {
+            const id = sourceId.replace('polygon-source-', '');
+            const layerId = `polygon-layer-${id}`;
+            const outlineId = `polygon-outline-layer-${id}`;
+            if (map.getLayer(outlineId)) map.removeLayer(outlineId);
+            if (map.getLayer(layerId)) map.removeLayer(layerId);
+            if (map.getSource(sourceId)) map.removeSource(sourceId);
+        }
+        if (sourceId.startsWith('label-source-') && !labelIdsInStore.has(sourceId)) {
+            const id = sourceId.replace('label-source-', '');
+            const labelLayerId = `polygon-label-layer-${id}`;
+            if (map.getLayer(labelLayerId)) map.removeLayer(labelLayerId);
+            if (map.getSource(sourceId)) map.removeSource(sourceId);
         }
     });
 
-  }, [polygons, mapLoaded, getPolygonColor]);
+  }, [polygons, mapLoaded, getPolygonColor, removePolygon, updatePolygon, addPolygon, setSelectedPolygonId]);
 
   if (tokenError) {
     return (
@@ -224,6 +231,7 @@ const InteractiveMap = () => {
                 <h3 className='font-bold text-lg mb-2'>Map Configuration Error</h3>
                 <p>Map could not be loaded. The Mapbox Access Token is missing or invalid.</p>
                 <p className='mt-4 text-sm'>Please create a <code className='bg-destructive/20 px-1 py-0.5 rounded'>.env.local</code> file in the root of your project and add your token:<br/><br/><code className='bg-destructive/20 px-1 py-0.5 rounded'>NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=YOUR_TOKEN_HERE</code></p>
+                <p className="mt-2 text-xs">After adding the token, you may need to restart the development server.</p>
             </div>
         </div>
     );

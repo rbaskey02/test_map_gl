@@ -28,7 +28,6 @@ const InteractiveMap = () => {
       zoom: 11,
       interactive: true,
       dragPan: true,
-      zoomEnable: false,
     });
 
     const draw = new MapboxDraw({
@@ -82,7 +81,7 @@ const InteractiveMap = () => {
       mapRef.current = null;
       setIsMapLoaded(false);
     };
-  }, []);
+  }, [addPolygon, removePolygon, updatePolygon]);
 
   useEffect(() => {
     if (!isMapLoaded || !mapRef.current) return;

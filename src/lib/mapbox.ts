@@ -3,7 +3,7 @@ import MapboxDraw from '@mapbox/mapbox-gl-draw';
 import type { PolygonState } from '@/store/usePolygonStore';
 import type { RefObject } from 'react';
 
-type DrawEvent = { features: mapboxgl.MapboxGeoJSONFeature[] };
+type DrawEvent = { features: (mapboxgl.MapboxGeoJSONFeature & { id: string })[] };
 type ClickEvent = mapboxgl.MapMouseEvent & { features?: mapboxgl.MapboxGeoJSONFeature[] };
 
 interface MapInitializationOptions {
@@ -32,9 +32,12 @@ export function initializeMap(
       style: 'mapbox://styles/mapbox/streets-v12',
       center: [77.216721, 28.644800], // Delhi
       zoom: 11,
-      interactive: true,
       dragPan: true,
-    }).addControl(new mapboxgl.NavigationControl(), 'top-right');
+      scrollZoom: false,
+      boxZoom: false,
+      doubleClickZoom: false,
+      touchZoomRotate: false,
+    });
 
     const drawInstance = new MapboxDraw({
       displayControlsDefault: false,
@@ -43,7 +46,7 @@ export function initializeMap(
     });
     mapInstance.addControl(drawInstance, 'top-left');
 
-    mapInstance.on('style.load', () => {
+    mapInstance.on('load', () => {
         mapInstance.on('draw.create', options.onDrawCreate);
         mapInstance.on('draw.delete', options.onDrawDelete);
         mapInstance.on('click', options.onClick);
@@ -95,13 +98,12 @@ export function updateMapPolygons(
   });
 
   const renderedPolygonIds = Object.keys(polygons);
-  mapInstance.getStyle().layers.forEach(layer => {
-    if (layer.id.endsWith('-layer')) {
-      const polygonId = layer.id.replace('-layer', '');
-      if (!renderedPolygonIds.includes(polygonId)) {
-        mapInstance.removeLayer(layer.id);
-        mapInstance.removeSource(layer.id.replace('-layer', '-source'));
-      }
-    }
+  const layersToRemove = mapInstance.getStyle().layers.filter(layer => 
+    layer.id.endsWith('-layer') && !renderedPolygonIds.includes(layer.id.replace('-layer', ''))
+  );
+
+  layersToRemove.forEach(layer => {
+    mapInstance.removeLayer(layer.id);
+    mapInstance.removeSource(layer.id.replace('-layer', '-source'));
   });
 }

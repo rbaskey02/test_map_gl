@@ -21,7 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { toast } from '@/hooks/use-toast';
+import { useToast } from '@/hooks/use-toast';
 import { feature } from '@turf/helpers';
 import { initializeMap, updateMapPolygons } from '@/lib/mapbox';
 
@@ -33,6 +33,7 @@ export default function InteractiveMap() {
   const [isMounted, setIsMounted] = useState(false);
   const [newPolygon, setNewPolygon] = useState<any>(null);
   const [dataSource, setDataSource] = useState('temperature_2m');
+  const { toast } = useToast();
 
   const token = "pk.eyJ1Ijoib2t0b3B1c2MiLCJhIjoiY21keGUyNjU0MXhwYjJsc2FrcGZsd290eCJ9.mEjrHNxJYljQLhjVslo_iw";
 
@@ -50,11 +51,20 @@ export default function InteractiveMap() {
         const { mapInstance, drawInstance } = await initializeMap(mapContainer, token, {
           onDrawCreate: (e) => {
             const polygonFeature = e.features[0];
-            if (polygonFeature.geometry.type === 'Polygon' && polygonFeature.geometry.coordinates[0].length > 3 && polygonFeature.geometry.coordinates[0].length <= 13) {
+            const points = polygonFeature.geometry.coordinates[0];
+            // Subtract 1 because the first and last points are the same to close the polygon
+            const numPoints = points.length - 1; 
+
+            if (polygonFeature.geometry.type === 'Polygon' && numPoints >= 3 && numPoints <= 12) {
               setNewPolygon(polygonFeature);
             } else {
-              toast({ title: "Invalid Polygon", description: "Polygons must have between 3 and 12 points.", variant: "destructive" });
-              draw.current?.delete(polygonFeature.id as string);
+              toast({ 
+                title: "Invalid Polygon", 
+                description: "Polygons must have between 3 and 12 points.", 
+                variant: "destructive" 
+              });
+              // The feature is automatically added to the map by MapboxDraw, so we need to delete it.
+              setTimeout(() => draw.current?.delete(polygonFeature.id as string), 0);
             }
           },
           onDrawDelete: (e) => {
@@ -91,11 +101,19 @@ export default function InteractiveMap() {
       map.current?.remove();
       map.current = null;
     };
-  }, [isMounted, token, removePolygon, setActivePolygonId]);
+  }, [isMounted, token, removePolygon, setActivePolygonId, toast]);
 
   useEffect(() => {
-    if (!map.current || !isMounted || !map.current.isStyleLoaded()) return;
-    updateMapPolygons(map.current, polygons, activePolygonId);
+    if (!map.current || !isMounted) return;
+
+    const checkStyleLoad = () => {
+        if (map.current?.isStyleLoaded()) {
+            updateMapPolygons(map.current, polygons, activePolygonId);
+        } else {
+            setTimeout(checkStyleLoad, 100);
+        }
+    }
+    checkStyleLoad();
   }, [polygons, isMounted, activePolygonId]);
 
   const handleSavePolygon = () => {
@@ -116,7 +134,7 @@ export default function InteractiveMap() {
   if (!token) {
     return (
       <div className="w-full h-full flex items-center justify-center bg-gray-200">
-        <p className="text-red-500 font-semibold">Error: NEXT_PUBLIC_MAPBOX_TOKEN is not configured. Please add it to your .env.local file.</p>
+        <p className="text-red-500 font-semibold">Error: Mapbox token is not configured.</p>
       </div>
     );
   }
@@ -153,7 +171,8 @@ export default function InteractiveMap() {
           <DialogFooter>
             <Button onClick={() => {
               if (newPolygon) {
-                draw.current?.delete(newPolygon.id as string);
+                // The draw instance might not be available immediately
+                setTimeout(() => draw.current?.delete(newPolygon.id as string), 0);
               }
               setNewPolygon(null);
             }} variant="outline">Cancel</Button>

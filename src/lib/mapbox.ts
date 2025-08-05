@@ -33,7 +33,7 @@ export function initializeMap(
       container: mapContainer.current!,
       style: 'mapbox://styles/mapbox/dark-v11',
       center: [77.216721, 28.644800], // Delhi
-      zoom: 11,
+      zoom: 15,
       dragPan: true,
       scrollZoom: false,
       boxZoom: false,

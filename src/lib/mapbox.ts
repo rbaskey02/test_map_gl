@@ -32,7 +32,7 @@ export function initializeMap(
     const mapInstance = new mapboxgl.Map({
       container: mapContainer.current!,
       style: 'mapbox://styles/mapbox/dark-v11',
-      center: [77.216721, 28.644800], // Delhi
+      center: [88.3639, 22.5726], // Kolkata
       zoom: 15,
       dragPan: true,
       scrollZoom: false,

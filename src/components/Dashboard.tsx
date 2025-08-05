@@ -102,9 +102,12 @@ export default function Dashboard() {
   
   return (
     <div className="relative h-screen w-screen flex flex-col bg-background">
-      <header className="flex-shrink-0">
-        <TimelineSlider />
+      <header className="flex-shrink-0 bg-card border-b border-border p-4 flex items-center justify-between">
+        <h1 className="text-xl font-bold">MeteoMapper</h1>
       </header>
+      <div className="flex-shrink-0">
+        <TimelineSlider />
+      </div>
       <main className="flex-grow relative">
         <InteractiveMap />
         <Sidebar />

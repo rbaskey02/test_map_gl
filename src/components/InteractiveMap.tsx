@@ -43,43 +43,59 @@ export default function InteractiveMap() {
   useEffect(() => {
     if (!isMounted || map.current || !mapContainer.current || !token) return;
 
-    const { mapInstance, drawInstance } = initializeMap(mapContainer, token, {
-      onDrawCreate: (e) => {
-        const polygonFeature = e.features[0];
-        if (polygonFeature.geometry.type === 'Polygon' && polygonFeature.geometry.coordinates[0].length > 3 && polygonFeature.geometry.coordinates[0].length <= 13) {
-          setNewPolygon(polygonFeature);
-        } else {
-          toast({ title: "Invalid Polygon", description: "Polygons must have between 3 and 12 points.", variant: "destructive" });
-          draw.current?.delete(polygonFeature.id as string);
-        }
-      },
-      onDrawDelete: (e) => {
-        e.features.forEach((feat) => removePolygon(feat.id as string));
-      },
-      onClick: (e) => {
-        const features = map.current?.queryRenderedFeatures(e.point, { layers: Object.keys(polygons).map(id => `${id}-layer`) });
-        if(features && features.length > 0) {
-            const featureId = features[0].properties?.id;
-            setActivePolygonId(featureId);
-        } else {
-            setActivePolygonId(null);
-        }
-      }
-    });
+    let isCancelled = false;
 
-    map.current = mapInstance;
-    draw.current = drawInstance;
+    const initMap = async () => {
+      try {
+        const { mapInstance, drawInstance } = await initializeMap(mapContainer, token, {
+          onDrawCreate: (e) => {
+            const polygonFeature = e.features[0];
+            if (polygonFeature.geometry.type === 'Polygon' && polygonFeature.geometry.coordinates[0].length > 3 && polygonFeature.geometry.coordinates[0].length <= 13) {
+              setNewPolygon(polygonFeature);
+            } else {
+              toast({ title: "Invalid Polygon", description: "Polygons must have between 3 and 12 points.", variant: "destructive" });
+              draw.current?.delete(polygonFeature.id as string);
+            }
+          },
+          onDrawDelete: (e) => {
+            e.features.forEach((feat) => removePolygon(feat.id as string));
+          },
+          onClick: (e) => {
+            const features = map.current?.queryRenderedFeatures(e.point, { layers: Object.keys(polygons).map(id => `${id}-layer`) });
+            if(features && features.length > 0) {
+                const featureId = features[0].properties?.id;
+                setActivePolygonId(featureId);
+            } else {
+                setActivePolygonId(null);
+            }
+          }
+        });
+
+        if (isCancelled) {
+          mapInstance.remove();
+          return;
+        }
+
+        map.current = mapInstance;
+        draw.current = drawInstance;
+      } catch (error) {
+        console.error("Failed to initialize map:", error);
+      }
+    };
+    
+    initMap();
 
     return () => {
+      isCancelled = true;
       map.current?.remove();
       map.current = null;
     };
   }, [isMounted, token, polygons, removePolygon, setActivePolygonId]);
 
   useEffect(() => {
-    if (!map.current || !isMounted) return;
+    if (!map.current || !isMounted || !map.current.isStyleLoaded()) return;
     updateMapPolygons(map.current, polygons, activePolygonId);
-  }, [polygons, isMounted, activePolygonId]);
+  }, [polygons, isMounted, activePolygonId, map.current]);
 
   const handleSavePolygon = () => {
     if (!newPolygon) return;

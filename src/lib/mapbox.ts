@@ -16,33 +16,45 @@ export function initializeMap(
   mapContainer: RefObject<HTMLDivElement>,
   token: string,
   options: MapInitializationOptions
-) {
-  if (!token) {
-    throw new Error('Mapbox token is not configured.');
-  }
-  mapboxgl.accessToken = token;
+): Promise<{ mapInstance: mapboxgl.Map; drawInstance: MapboxDraw }> {
+  return new Promise((resolve, reject) => {
+    if (!token) {
+      return reject(new Error('Mapbox token is not configured.'));
+    }
+    mapboxgl.accessToken = token;
 
-  const mapInstance = new mapboxgl.Map({
-    container: mapContainer.current!,
-    style: 'mapbox://styles/mapbox/streets-v12',
-    center: [77.216721, 28.644800], // Delhi
-    zoom: 11,
-    interactive: true,
-    dragPan: true,
-  }).addControl(new mapboxgl.NavigationControl(), 'top-right');
+    if (!mapContainer.current) {
+        return reject(new Error('Map container is not available.'));
+    }
 
-  const drawInstance = new MapboxDraw({
-    displayControlsDefault: false,
-    controls: { polygon: true, trash: true },
-    userProperties: true,
+    const mapInstance = new mapboxgl.Map({
+      container: mapContainer.current!,
+      style: 'mapbox://styles/mapbox/streets-v12',
+      center: [77.216721, 28.644800], // Delhi
+      zoom: 11,
+      interactive: true,
+      dragPan: true,
+    }).addControl(new mapboxgl.NavigationControl(), 'top-right');
+
+    const drawInstance = new MapboxDraw({
+      displayControlsDefault: false,
+      controls: { polygon: true, trash: true },
+      userProperties: true,
+    });
+    mapInstance.addControl(drawInstance, 'top-left');
+
+    mapInstance.on('style.load', () => {
+        mapInstance.on('draw.create', options.onDrawCreate);
+        mapInstance.on('draw.delete', options.onDrawDelete);
+        mapInstance.on('click', options.onClick);
+        resolve({ mapInstance, drawInstance });
+    });
+    
+    mapInstance.on('error', (e) => {
+        console.error('Mapbox error:', e.error);
+        reject(e.error);
+    });
   });
-  mapInstance.addControl(drawInstance, 'top-left');
-
-  mapInstance.on('draw.create', options.onDrawCreate);
-  mapInstance.on('draw.delete', options.onDrawDelete);
-  mapInstance.on('click', options.onClick);
-
-  return { mapInstance, drawInstance };
 }
 
 export function updateMapPolygons(
@@ -50,6 +62,10 @@ export function updateMapPolygons(
   polygons: Record<string, PolygonState>,
   activePolygonId: string | null
 ) {
+  if (!mapInstance.isStyleLoaded()) {
+    return;
+  }
+    
   Object.values(polygons).forEach((p: PolygonState) => {
     const sourceId = `${p.id}-source`;
     const layerId = `${p.id}-layer`;

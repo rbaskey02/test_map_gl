@@ -6,8 +6,6 @@ import 'mapbox-gl/dist/mapbox-gl.css';
 import '@mapbox/mapbox-gl-draw/dist/mapbox-gl-draw.css';
 import { usePolygonStore } from '@/store/usePolygonStore';
 
-mapboxgl.accessToken = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN!;
-
 const InteractiveMap = () => {
   const mapContainer = useRef<HTMLDivElement>(null);
   const mapRef = useRef<Map | null>(null);
@@ -17,16 +15,16 @@ const InteractiveMap = () => {
 
   useEffect(() => {
     const mapboxToken = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
-    if (mapRef.current || !mapboxToken || mapboxToken === 'YOUR_MAPBOX_ACCESS_TOKEN' || !mapContainer.current) {
+    if (!mapboxToken || mapboxToken === 'YOUR_MAPBOX_ACCESS_TOKEN' || mapRef.current || !mapContainer.current) {
       return;
     }
 
+    mapboxgl.accessToken = mapboxToken;
     mapRef.current = new mapboxgl.Map({
       container: mapContainer.current!,
       style: 'mapbox://styles/mapbox/dark-v11',
       center: [77.209, 28.6139],
       zoom: 11,
-      interactive: true,
       dragPan: true,
     });
 

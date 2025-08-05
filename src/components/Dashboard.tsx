@@ -15,7 +15,7 @@ import Sidebar from './Sidebar';
 
 export default function Dashboard() {
   const { polygons, updatePolygonData, updatePolygonColor } = usePolygonStore();
-  const { timelineRange } = useTimelineStore();
+  const { timelineRange, timelineMode } = useTimelineStore();
   const [isMounted, setIsMounted] = useState(false);
 
   useEffect(() => {
@@ -28,7 +28,7 @@ export default function Dashboard() {
     const today = startOfDay(new Date());
     const startDate = subDays(today, 15);
 
-    const [startHour, endHour] = timelineRange;
+    const [startHour, endHour] = timelineMode === 'point' ? [timelineRange[0], timelineRange[0]] : timelineRange;
 
     const fetchAndUpdateData = async (polygonState: ReturnType<typeof usePolygonStore.getState>['polygons'][string]) => {
       const center = centroid(polygonState.geojson);
@@ -48,7 +48,15 @@ export default function Dashboard() {
         return;
       }
       
-      const relevantData = newData.slice(startHour % 24, (endHour % 24) + (Math.floor(endHour/24) - Math.floor(startHour/24)) * 24 + 1);
+      const startIndex = startHour % 24;
+      const endIndex = (endHour % 24) + (Math.floor(endHour/24) - Math.floor(startHour/24)) * 24;
+      const relevantData = newData.slice(startIndex, endIndex + 1);
+
+      if (relevantData.length === 0) {
+        // No data for the selected range, maybe set to a default/gray color
+        updatePolygonColor(polygonState.id, '#808080');
+        return;
+      }
 
       const aiResponse = await updateDataAverages({
         polygonId: polygonState.id,
@@ -76,7 +84,7 @@ export default function Dashboard() {
     };
 
     Object.values(polygons).forEach(fetchAndUpdateData);
-  }, [isMounted, polygons, timelineRange, updatePolygonData, updatePolygonColor]);
+  }, [isMounted, polygons, timelineRange, timelineMode, updatePolygonData, updatePolygonColor]);
   
   return (
     <div className="relative h-screen w-screen flex flex-col bg-background">

@@ -11,7 +11,7 @@ type ClickEvent = mapboxgl.MapMouseEvent & { features?: mapboxgl.MapboxGeoJSONFe
 interface MapInitializationOptions {
   onDrawCreate: (e: DrawEvent) => void;
   onDrawDelete: (e: DrawEvent) => void;
-  onClick: (e: ClickEvent) => void;
+  onClick: (e: ClickEvent, map: mapboxgl.Map) => void;
 }
 
 export function initializeMap(
@@ -51,11 +51,13 @@ export function initializeMap(
     mapInstance.on('load', () => {
         mapInstance.on('draw.create', options.onDrawCreate);
         mapInstance.on('draw.delete', options.onDrawDelete);
-        mapInstance.on('click', options.onClick);
+        mapInstance.on('click', (e) => options.onClick(e, mapInstance));
         
         mapInstance.on('style.load', () => {
-          resolve({ mapInstance, drawInstance });
+          // No need to resolve here, already handled by 'load' event.
         });
+        
+        resolve({ mapInstance, drawInstance });
     });
     
     mapInstance.on('error', (e) => {
@@ -137,9 +139,11 @@ export function updateMapPolygons(
   );
 
   layersToRemove.forEach(layer => {
-    mapInstance.removeLayer(layer.id);
-    const sourceId = layer.id.replace(/-layer/g, '-source');
-    if (mapInstance.getSource(sourceId)) {
+    if (mapInstance.getLayer(layer.id)) {
+      mapInstance.removeLayer(layer.id);
+    }
+    const sourceId = layer.id.replace(/-layer/g, '-source').replace('-fill','').replace('-label','');
+     if (mapInstance.getSource(sourceId)) {
         mapInstance.removeSource(sourceId);
     }
   });

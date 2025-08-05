@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
@@ -69,9 +70,9 @@ export default function InteractiveMap() {
           onDrawDelete: (e) => {
             e.features.forEach((feat) => removePolygon(feat.id as string));
           },
-          onClick: (e) => {
-            const features = mapInstance.queryRenderedFeatures(e.point);
-            const polygonFeature = features?.find(f => f.layer.id.endsWith('-layer'));
+          onClick: (e, map) => {
+            const features = map.queryRenderedFeatures(e.point);
+            const polygonFeature = features?.find(f => f.layer.id.endsWith('-fill-layer'));
 
             if(polygonFeature && polygonFeature.properties?.id) {
                 setActivePolygonId(polygonFeature.properties.id as string);

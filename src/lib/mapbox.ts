@@ -29,7 +29,6 @@ export function initializeMap(
     zoom: 11,
     interactive: true,
     dragPan: true,
-    zoomControl: false,
   }).addControl(new mapboxgl.NavigationControl(), 'top-right');
 
   const drawInstance = new MapboxDraw({

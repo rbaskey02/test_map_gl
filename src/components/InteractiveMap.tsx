@@ -99,7 +99,7 @@ export default function InteractiveMap() {
   if (!token) {
     return (
       <div className="w-full h-full flex items-center justify-center bg-gray-200">
-        <p className="text-red-500 font-semibold">Please add your Mapbox token to .env.local as NEXT_PUBLIC_MAPBOX_TOKEN</p>
+        <p className="text-red-500 font-semibold">Error: NEXT_PUBLIC_MAPBOX_TOKEN is not configured. Please add it to your .env.local file.</p>
       </div>
     );
   }
@@ -126,6 +126,9 @@ export default function InteractiveMap() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="temperature_2m">Temperature (2m)</SelectItem>
+                  <SelectItem value="relative_humidity_2m">Relative Humidity (2m)</SelectItem>
+                  <SelectItem value="precipitation">Precipitation</SelectItem>
+                  <SelectItem value="cloud_cover">Cloud Cover</SelectItem>
                 </SelectContent>
               </Select>
             </div>

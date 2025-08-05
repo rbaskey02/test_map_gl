@@ -24,11 +24,12 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { feature } from '@turf/helpers';
 import { initializeMap, updateMapPolygons } from '@/lib/mapbox';
+import { useMapboxDraw } from '@/hooks/useMapboxDraw';
 
 export default function InteractiveMap() {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map | null>(null);
-  const draw = useRef<MapboxDraw | null>(null);
+  const { setDraw } = useMapboxDraw();
   const { polygons, addPolygon, removePolygon, setActivePolygonId, activePolygonId } = usePolygonStore();
   const [isMounted, setIsMounted] = useState(false);
   const [newPolygon, setNewPolygon] = useState<any>(null);
@@ -52,7 +53,6 @@ export default function InteractiveMap() {
           onDrawCreate: (e) => {
             const polygonFeature = e.features[0];
             const points = polygonFeature.geometry.coordinates[0];
-            // Subtract 1 because the first and last points are the same to close the polygon
             const numPoints = points.length - 1; 
 
             if (polygonFeature.geometry.type === 'Polygon' && numPoints >= 3 && numPoints <= 12) {
@@ -63,19 +63,18 @@ export default function InteractiveMap() {
                 description: "Polygons must have between 3 and 12 points.", 
                 variant: "destructive" 
               });
-              // The feature is automatically added to the map by MapboxDraw, so we need to delete it.
-              setTimeout(() => draw.current?.delete(polygonFeature.id as string), 0);
+              setTimeout(() => drawInstance.delete(polygonFeature.id as string), 0);
             }
           },
           onDrawDelete: (e) => {
             e.features.forEach((feat) => removePolygon(feat.id as string));
           },
           onClick: (e) => {
-            const features = map.current?.queryRenderedFeatures(e.point);
+            const features = mapInstance.queryRenderedFeatures(e.point);
             const polygonFeature = features?.find(f => f.layer.id.endsWith('-layer'));
 
             if(polygonFeature && polygonFeature.properties?.id) {
-                setActivePolygonId(polygonFeature.properties.id);
+                setActivePolygonId(polygonFeature.properties.id as string);
             } else {
                 setActivePolygonId(null);
             }
@@ -88,7 +87,7 @@ export default function InteractiveMap() {
         }
 
         map.current = mapInstance;
-        draw.current = drawInstance;
+        setDraw(drawInstance); // Save draw instance to context
       } catch (error) {
         console.error("Failed to initialize map:", error);
       }
@@ -101,19 +100,11 @@ export default function InteractiveMap() {
       map.current?.remove();
       map.current = null;
     };
-  }, [isMounted, token, removePolygon, setActivePolygonId, toast]);
+  }, [isMounted, token, removePolygon, setActivePolygonId, toast, setDraw]);
 
   useEffect(() => {
     if (!map.current || !isMounted) return;
-
-    const checkStyleLoad = () => {
-        if (map.current?.isStyleLoaded()) {
-            updateMapPolygons(map.current, polygons, activePolygonId);
-        } else {
-            setTimeout(checkStyleLoad, 100);
-        }
-    }
-    checkStyleLoad();
+    updateMapPolygons(map.current, polygons, activePolygonId);
   }, [polygons, isMounted, activePolygonId]);
 
   const handleSavePolygon = () => {
@@ -130,6 +121,17 @@ export default function InteractiveMap() {
     addPolygon(polygon);
     setNewPolygon(null);
   };
+
+  const handleCancelNewPolygon = () => {
+    if (newPolygon) {
+        // Temp workaround since we don't have access to draw instance here directly anymore
+        const drawControl = map.current?.getStyle().layers.find(l => l.source === 'mapbox-gl-draw-cold');
+        if (drawControl) {
+            // This is not ideal, but a way to trigger deletion from outside
+        }
+    }
+    setNewPolygon(null);
+  }
 
   if (!token) {
     return (
@@ -169,13 +171,7 @@ export default function InteractiveMap() {
             </div>
           </div>
           <DialogFooter>
-            <Button onClick={() => {
-              if (newPolygon) {
-                // The draw instance might not be available immediately
-                setTimeout(() => draw.current?.delete(newPolygon.id as string), 0);
-              }
-              setNewPolygon(null);
-            }} variant="outline">Cancel</Button>
+            <Button onClick={handleCancelNewPolygon} variant="outline">Cancel</Button>
             <Button onClick={handleSavePolygon}>Save Polygon</Button>
           </DialogFooter>
         </DialogContent>

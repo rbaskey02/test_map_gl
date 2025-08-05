@@ -2,7 +2,7 @@
 import { usePolygonStore, type ColorRule } from '@/store/usePolygonStore';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from './ui/button';
-import { Trash2, Plus, Palette } from 'lucide-react';
+import { Trash2, Plus } from 'lucide-react';
 import { Input } from './ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { ScrollArea } from './ui/scroll-area';
@@ -14,6 +14,7 @@ export default function PolygonManager() {
     polygons,
     activePolygonId,
     updatePolygonRules,
+    updatePolygonDataSource
   } = usePolygonStore();
   
   const activePolygon = activePolygonId ? polygons[activePolygonId] : null;
@@ -24,7 +25,7 @@ export default function PolygonManager() {
       id: crypto.randomUUID(),
       condition: 'lt',
       value: 0,
-      color: '#0000ff',
+      color: '#0000ff', // Default to blue
     };
     const newRules = [...activePolygon.rules, newRule];
     updatePolygonRules(activePolygon.id, newRules);
@@ -51,60 +52,86 @@ export default function PolygonManager() {
       {activePolygon && (
         <Card>
           <CardHeader>
-            <CardTitle>Color Rules for Polygon</CardTitle>
+            <CardTitle>Polygon Controls</CardTitle>
             <CardDescription>
-              Define rules to color the polygon based on its average {activePolygon.dataSource}.
-              <br/>
-              Current average: {activePolygon.currentAverage?.toFixed(2) ?? 'N/A'}
+              ID: <span className="font-mono text-xs">{activePolygon.id}</span>
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <ScrollArea className="h-64">
-                <div className="space-y-3 pr-4">
-                {activePolygon.rules.map((rule) => (
-                    <div key={rule.id} className="grid grid-cols-12 gap-2 items-center">
-                    <span className="col-span-3 text-sm">If value is</span>
-                    <Select
-                        value={rule.condition}
-                        onValueChange={(val: 'lt' | 'gt' | 'eq') => handleUpdateRule(rule.id, 'condition', val)}
-                    >
-                        <SelectTrigger className="col-span-3">
-                        <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                        <SelectItem value="lt">{'< (less than)'}</SelectItem>
-                        <SelectItem value="gt">{'> (greater than)'}</SelectItem>
-                        <SelectItem value="eq">{'= (equal to)'}</SelectItem>
-                        </SelectContent>
-                    </Select>
-                    <Input
-                        type="number"
-                        value={rule.value}
-                        onChange={(e) => handleUpdateRule(rule.id, 'value', parseFloat(e.target.value))}
-                        className="col-span-2"
-                    />
-                    <Input
-                        type="color"
-                        value={rule.color}
-                        onChange={(e) => handleUpdateRule(rule.id, 'color', e.target.value)}
-                        className="col-span-2 p-1"
-                    />
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        className="col-span-2 h-8 w-8"
-                        onClick={() => handleRemoveRule(rule.id)}
-                    >
-                        <Trash2 className="h-4 w-4" />
-                    </Button>
-                    </div>
-                ))}
-                </div>
-            </ScrollArea>
-            <Separator />
-            <Button onClick={handleAddRule} className="w-full">
-              <Plus className="mr-2 h-4 w-4" /> Add Rule
-            </Button>
+            <div>
+              <Label>Data Source</Label>
+              <Select 
+                value={activePolygon.dataSource} 
+                onValueChange={(value) => updatePolygonDataSource(activePolygon.id, value)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="temperature_2m">Temperature (2m)</SelectItem>
+                  <SelectItem value="relative_humidity_2m">Relative Humidity (2m)</SelectItem>
+                  <SelectItem value="precipitation">Precipitation</SelectItem>
+                  <SelectItem value="cloud_cover">Cloud Cover</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <Separator/>
+            <div>
+              <div className="flex justify-between items-center mb-2">
+                <h4 className="font-medium">Color Rules</h4>
+                <Button onClick={handleAddRule} size="sm">
+                  <Plus className="mr-2 h-4 w-4" /> Add Rule
+                </Button>
+              </div>
+              <p className="text-sm text-muted-foreground mb-2">
+                Current average: {activePolygon.currentAverage?.toFixed(2) ?? 'N/A'}
+              </p>
+              <ScrollArea className="h-64">
+                  <div className="space-y-3 pr-4">
+                  {activePolygon.rules.map((rule) => (
+                      <div key={rule.id} className="grid grid-cols-12 gap-2 items-center">
+                      <span className="col-span-3 text-sm">If value is</span>
+                      <Select
+                          value={rule.condition}
+                          onValueChange={(val: 'lt' | 'gt' | 'eq') => handleUpdateRule(rule.id, 'condition', val)}
+                      >
+                          <SelectTrigger className="col-span-3">
+                          <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                          <SelectItem value="lt">{'<'}</SelectItem>
+                          <SelectItem value="gt">{'>'}</SelectItem>
+                          <SelectItem value="eq">{'='}</SelectItem>
+                          </SelectContent>
+                      </Select>
+                      <Input
+                          type="number"
+                          value={rule.value}
+                          onChange={(e) => handleUpdateRule(rule.id, 'value', parseFloat(e.target.value))}
+                          className="col-span-2"
+                      />
+                      <Input
+                          type="color"
+                          value={rule.color}
+                          onChange={(e) => handleUpdateRule(rule.id, 'color', e.target.value)}
+                          className="col-span-2 p-1"
+                      />
+                      <Button
+                          variant="ghost"
+                          size="icon"
+                          className="col-span-2 h-8 w-8"
+                          onClick={() => handleRemoveRule(rule.id)}
+                      >
+                          <Trash2 className="h-4 w-4" />
+                      </Button>
+                      </div>
+                  ))}
+                  {activePolygon.rules.length === 0 && (
+                    <p className="text-center text-sm text-muted-foreground py-4">No color rules defined.</p>
+                  )}
+                  </div>
+              </ScrollArea>
+            </div>
           </CardContent>
         </Card>
       )}

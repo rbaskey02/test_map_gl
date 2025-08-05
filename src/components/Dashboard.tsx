@@ -14,7 +14,7 @@ import TimelineSlider from './TimelineSlider';
 import Sidebar from './Sidebar';
 
 export default function Dashboard() {
-  const { polygons, updatePolygonData, updatePolygonColor } = usePolygonStore();
+  const { polygons, updatePolygonData, updatePolygonColor, updatePolygonRules } = usePolygonStore();
   const { timelineRange, timelineMode } = useTimelineStore();
   const [isMounted, setIsMounted] = useState(false);
 
@@ -37,28 +37,34 @@ export default function Dashboard() {
       const rangeStartDate = addDays(startDate, Math.floor(startHour / 24));
       let rangeEndDate = addDays(startDate, Math.floor(endHour / 24));
       
-      if (rangeEndDate > today) {
-        rangeEndDate = today;
+      if (rangeEndDate > new Date()) {
+        rangeEndDate = new Date();
       }
 
       const newData = await fetchTemperatureData(latitude, longitude, rangeStartDate, rangeEndDate, polygonState.dataSource);
       
-      if (newData.length === 0) {
-        updatePolygonColor(polygonState.id, '#808080');
+      const totalHoursInRange = (endHour - startHour) + 1;
+      const startIndex = startHour % 24 + Math.floor(startHour / 24) * 24 - Math.floor(startHour / 24) * 24;
+      
+      const relevantData = newData.slice(startIndex, startIndex + totalHoursInRange);
+      const filteredNewData = relevantData.filter((value): value is number => value !== null && !isNaN(value));
+
+      if (filteredNewData.length === 0) {
+        updatePolygonColor(polygonState.id, '#808080'); // Default color for no data
         return;
       }
       
-      const startIndex = startHour % 24;
-      const endIndex = (endHour % 24) + (Math.floor(endHour/24) - Math.floor(startHour/24)) * 24;
-      const relevantData = newData.slice(startIndex, endIndex + 1);
-      const filteredNewData = relevantData.filter((value): value is number => value !== null);
-
-      if (filteredNewData.length === 0) {
-        // No data for the selected range, maybe set to a default/gray color
-        updatePolygonColor(polygonState.id, '#808080');
-        return;
-      }
-
+      const handleDataUpdate = (data: number[]) => {
+        const average = data.reduce((a, b) => a + b, 0) / data.length;
+        const newColor = getColorFromRules(average, polygonState.rules);
+        
+        updatePolygonData(polygonState.id, {
+          rawHourlyData: data,
+          currentAverage: average,
+          color: newColor,
+        });
+      };
+      
       try {
         const aiResponse = await updateDataAverages({
           polygonId: polygonState.id,
@@ -68,14 +74,7 @@ export default function Dashboard() {
         });
   
         if (aiResponse.significantChanges) {
-          const average = aiResponse.updatedData.reduce((a, b) => a + b, 0) / aiResponse.updatedData.length;
-          const newColor = getColorFromRules(average, polygonState.rules);
-          
-          updatePolygonData(polygonState.id, {
-            rawHourlyData: aiResponse.updatedData,
-            currentAverage: average,
-            color: newColor,
-          });
+          handleDataUpdate(aiResponse.updatedData);
         } else {
            const currentAverage = polygonState.currentAverage;
            const newColor = getColorFromRules(currentAverage, polygonState.rules);
@@ -85,14 +84,7 @@ export default function Dashboard() {
         }
       } catch (error) {
         console.error("AI service failed, using fallback:", error);
-        // Fallback logic if AI service fails
-        const average = filteredNewData.reduce((a, b) => a + b, 0) / filteredNewData.length;
-        const newColor = getColorFromRules(average, polygonState.rules);
-        updatePolygonData(polygonState.id, {
-          rawHourlyData: filteredNewData,
-          currentAverage: average,
-          color: newColor,
-        });
+        handleDataUpdate(filteredNewData);
       }
     };
 

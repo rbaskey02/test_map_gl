@@ -30,6 +30,7 @@ interface PolygonStateStore {
   setActivePolygonId: (id: string | null) => void;
   updatePolygonRules: (id: string, rules: ColorRule[]) => void;
   updatePolygonColor: (id: string, color: string) => void;
+  updatePolygonDataSource: (id: string, dataSource: string) => void;
 }
 
 export const usePolygonStore = create<PolygonStateStore>()(
@@ -76,6 +77,14 @@ export const usePolygonStore = create<PolygonStateStore>()(
           produce((state: PolygonStateStore) => {
             if (state.polygons[id]) {
               state.polygons[id].color = color;
+            }
+          })
+        ),
+      updatePolygonDataSource: (id, dataSource) =>
+        set(
+          produce((state: PolygonStateStore) => {
+            if (state.polygons[id]) {
+              state.polygons[id].dataSource = dataSource;
             }
           })
         ),

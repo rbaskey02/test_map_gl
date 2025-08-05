@@ -3,37 +3,29 @@ import type { ColorRule } from '@/store/usePolygonStore';
 const DEFAULT_COLOR = '#808080'; // Gray
 
 export function getColorFromRules(value: number | null, rules: ColorRule[]): string {
-  if (value === null) {
+  if (value === null || rules.length === 0) {
     return DEFAULT_COLOR;
   }
 
-  const sortedRules = [...rules].sort((a, b) => {
-    if (a.condition === 'lt') return a.value - b.value;
-    if (a.condition === 'gt') return b.value - a.value;
-    return 0;
-  });
+  // Separate rules by condition
+  const gtRules = rules.filter(r => r.condition === 'gt').sort((a, b) => b.value - a.value); // descending
+  const ltRules = rules.filter(r => r.condition === 'lt').sort((a, b) => a.value - b.value); // ascending
+  const eqRules = rules.filter(r => r.condition === 'eq');
 
-  for (const rule of sortedRules) {
-    switch (rule.condition) {
-      case 'lt':
-        if (value < rule.value) return rule.color;
-        break;
-      case 'gt':
-        if (value > rule.value) return rule.color;
-        break;
-      case 'eq':
-        if (value === rule.value) return rule.color;
-        break;
-    }
+  // Check for exact equality first
+  for (const rule of eqRules) {
+    if (value === rule.value) return rule.color;
   }
 
-  // Find the 'greater than' rule with the highest value that is less than the current value
-  const applicableGtRule = sortedRules
-    .filter(r => r.condition === 'gt' && value > r.value)
-    .pop();
-    
-  if (applicableGtRule) return applicableGtRule.color;
-
+  // Check greater than rules
+  for (const rule of gtRules) {
+    if (value > rule.value) return rule.color;
+  }
+  
+  // Check less than rules
+  for (const rule of ltRules) {
+      if (value < rule.value) return rule.color;
+  }
 
   return DEFAULT_COLOR;
 }

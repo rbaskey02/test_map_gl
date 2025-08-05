@@ -4,9 +4,11 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from './ui/button';
 import { Trash2, Palette } from 'lucide-react';
 import { ScrollArea } from './ui/scroll-area';
+import { useMapboxDraw } from '@/hooks/useMapboxDraw';
 
 export default function PolygonList() {
   const { polygons, activePolygonId, setActivePolygonId, removePolygon } = usePolygonStore();
+  const { removeDrawFeature } = useMapboxDraw();
 
   const polygonList = Object.values(polygons);
 
@@ -39,6 +41,7 @@ export default function PolygonList() {
                   className="h-7 w-7"
                   onClick={(e) => {
                     e.stopPropagation();
+                    removeDrawFeature(p.id);
                     removePolygon(p.id);
                   }}
                 >
@@ -46,6 +49,9 @@ export default function PolygonList() {
                 </Button>
               </div>
             ))}
+             {polygonList.length === 0 && (
+                <p className="text-center text-sm text-muted-foreground py-4">No polygons drawn yet.</p>
+            )}
           </div>
         </ScrollArea>
       </CardContent>

@@ -2,8 +2,6 @@
 import React, { useRef, useEffect, useState } from 'react';
 import mapboxgl, { Map, Marker } from 'mapbox-gl';
 import MapboxDraw from '@mapbox/mapbox-gl-draw';
-import 'mapbox-gl/dist/mapbox-gl.css';
-import '@mapbox/mapbox-gl-draw/dist/mapbox-gl-draw.css';
 import { usePolygonStore } from '@/store/usePolygonStore';
 
 const InteractiveMap = () => {
@@ -12,12 +10,10 @@ const InteractiveMap = () => {
   const drawRef = useRef<MapboxDraw | null>(null);
   const { addPolygon, polygons, getPolygonColor, removePolygon, updatePolygon, setSelectedPolygonId } = usePolygonStore();
   
-  // This state is crucial to ensure Mapbox GL JS is only initialized on the client side.
   const [mapLoaded, setMapLoaded] = useState(false);
   const [tokenError, setTokenError] = useState(false);
 
   useEffect(() => {
-    // Prevent map from initializing on the server
     if (typeof window === 'undefined' || !mapContainer.current) return;
     
     const mapboxToken = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
@@ -27,7 +23,6 @@ const InteractiveMap = () => {
       return;
     }
 
-    // Initialize map only once
     if (mapRef.current) return;
     
     mapboxgl.accessToken = mapboxToken;
@@ -54,23 +49,22 @@ const InteractiveMap = () => {
     mapRef.current.addControl(draw, 'top-left');
 
     const handleMapLoad = () => {
-      setMapLoaded(true); // Signal that the map is ready
+      setMapLoaded(true); 
 
       mapRef.current?.on('draw.create', (e) => {
         const feature = e.features[0];
         if (feature.geometry.type === 'Polygon') {
-           if (feature.geometry.coordinates[0].length < 4) { // 3 points + closing point
+           if (feature.geometry.coordinates[0].length < 4) { 
              alert("A polygon must have at least 3 points.");
              draw.delete(feature.id as string);
              return;
           }
-          if (feature.geometry.coordinates[0].length > 13) { // 12 points + closing point
+          if (feature.geometry.coordinates[0].length > 13) { 
              alert("A polygon cannot have more than 12 points.");
              draw.delete(feature.id as string);
              return;
           }
           addPolygon(feature as any);
-          // Auto select the new polygon
           const featureIds = draw.add(feature);
           draw.changeMode('simple_select', { featureIds: [featureIds[0]] });
           setSelectedPolygonId(feature.id as string);
@@ -100,15 +94,12 @@ const InteractiveMap = () => {
     
     mapRef.current.on('load', handleMapLoad);
 
-    // Cleanup on unmount
     return () => {
       mapRef.current?.remove();
       mapRef.current = null;
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // Empty dependency array ensures this runs only once on mount
+  }, []);
 
-  // Effect to update polygons on the map when zustand store changes
   useEffect(() => {
     if (!mapLoaded || !mapRef.current) return;
     
@@ -123,7 +114,6 @@ const InteractiveMap = () => {
 
       const source = map.getSource(sourceId) as mapboxgl.GeoJSONSource;
       
-      // Add or update the main polygon source
       if (source) {
         source.setData(polygon.feature);
       } else {
@@ -133,7 +123,6 @@ const InteractiveMap = () => {
         });
       }
 
-      // Add fill layer if it doesn't exist
       if (!map.getLayer(layerId)) {
         map.addLayer({
           id: layerId,
@@ -143,7 +132,6 @@ const InteractiveMap = () => {
         });
       }
       
-      // Add outline layer if it doesn't exist
       if (!map.getLayer(outlineLayerId)) {
         map.addLayer({
           id: outlineLayerId,
@@ -156,11 +144,9 @@ const InteractiveMap = () => {
         });
       }
       
-      // Update fill color
       map.setPaintProperty(layerId, 'fill-color', getPolygonColor(polygon.id));
       map.setPaintProperty(layerId, 'fill-opacity', 0.6);
 
-      // Add or update the label source
       const labelSource = map.getSource(labelSourceId) as mapboxgl.GeoJSONSource;
       const labelData = {
           type: 'Feature',
@@ -173,7 +159,6 @@ const InteractiveMap = () => {
           map.addSource(labelSourceId, { type: 'geojson', data: labelData });
       }
 
-      // Add label layer if it doesn't exist
       if (!map.getLayer(labelLayerId)) {
         map.addLayer({
             id: labelLayerId,
@@ -209,7 +194,6 @@ const InteractiveMap = () => {
       map.setLayoutProperty(labelLayerId, 'text-field', labelText);
     });
 
-    // Remove sources and layers for polygons that no longer exist
     const currentMapSourceIds = map.getStyle().sources ? Object.keys(map.getStyle().sources) : [];
     const polygonIdsInStore = new Set(polygons.map(p => p.id));
     

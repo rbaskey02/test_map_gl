@@ -26,7 +26,7 @@ interface PolygonStateStore {
   activePolygonId: string | null;
   addPolygon: (polygon: PolygonState) => void;
   removePolygon: (id: string) => void;
-  updatePolygonData: (id: string, data: { rawHourlyData: number[], currentAverage: number, color: string }) => void;
+  updatePolygonData: (id: string, data: Partial<Pick<PolygonState, 'rawHourlyData' | 'currentAverage' | 'color'>>) => void;
   setActivePolygonId: (id: string | null) => void;
   updatePolygonRules: (id: string, rules: ColorRule[]) => void;
   updatePolygonColor: (id: string, color: string) => void;
@@ -57,9 +57,7 @@ export const usePolygonStore = create<PolygonStateStore>()(
         set(
           produce((state: PolygonStateStore) => {
             if (state.polygons[id]) {
-              state.polygons[id].rawHourlyData = data.rawHourlyData;
-              state.polygons[id].currentAverage = data.currentAverage;
-              state.polygons[id].color = data.color;
+              Object.assign(state.polygons[id], data);
             }
           })
         ),

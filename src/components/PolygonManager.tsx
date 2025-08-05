@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { ScrollArea } from './ui/scroll-area';
 import { Separator } from './ui/separator';
 import PolygonList from './PolygonList';
+import { Label } from './ui/label';
 
 export default function PolygonManager() {
   const {

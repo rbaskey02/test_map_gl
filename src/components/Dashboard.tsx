@@ -14,7 +14,7 @@ import TimelineSlider from './TimelineSlider';
 import Sidebar from './Sidebar';
 
 export default function Dashboard() {
-  const { polygons, updatePolygonData, updatePolygonColor, updatePolygonRules } = usePolygonStore();
+  const { polygons, updatePolygonData, updatePolygonColor } = usePolygonStore();
   const { timelineRange, timelineMode } = useTimelineStore();
   const [isMounted, setIsMounted] = useState(false);
 
@@ -77,6 +77,10 @@ export default function Dashboard() {
           handleDataUpdate(aiResponse.updatedData);
         } else {
            const currentAverage = polygonState.currentAverage;
+           if(currentAverage === null) {
+              handleDataUpdate(filteredNewData);
+              return;
+           }
            const newColor = getColorFromRules(currentAverage, polygonState.rules);
            if(polygonState.color !== newColor) {
               updatePolygonColor(polygonState.id, newColor);

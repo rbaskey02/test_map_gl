@@ -35,7 +35,11 @@ export default function Dashboard() {
       const [longitude, latitude] = center.geometry.coordinates;
 
       const rangeStartDate = addDays(startDate, Math.floor(startHour / 24));
-      const rangeEndDate = addDays(startDate, Math.floor(endHour / 24));
+      let rangeEndDate = addDays(startDate, Math.floor(endHour / 24));
+      
+      if (rangeEndDate > today) {
+        rangeEndDate = today;
+      }
 
       const newData = await fetchTemperatureData(latitude, longitude, rangeStartDate, rangeEndDate, polygonState.dataSource);
       

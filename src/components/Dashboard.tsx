@@ -58,28 +58,40 @@ export default function Dashboard() {
         return;
       }
 
-      const aiResponse = await updateDataAverages({
-        polygonId: polygonState.id,
-        currentData: polygonState.rawHourlyData || [],
-        newData: relevantData,
-        threshold: 1.0, // Significance threshold of 1 degree change
-      });
-
-      if (aiResponse.significantChanges) {
-        const average = aiResponse.updatedData.reduce((a, b) => a + b, 0) / aiResponse.updatedData.length;
+      try {
+        const aiResponse = await updateDataAverages({
+          polygonId: polygonState.id,
+          currentData: polygonState.rawHourlyData || [],
+          newData: relevantData,
+          threshold: 1.0, // Significance threshold of 1 degree change
+        });
+  
+        if (aiResponse.significantChanges) {
+          const average = aiResponse.updatedData.reduce((a, b) => a + b, 0) / aiResponse.updatedData.length;
+          const newColor = getColorFromRules(average, polygonState.rules);
+          
+          updatePolygonData(polygonState.id, {
+            rawHourlyData: aiResponse.updatedData,
+            currentAverage: average,
+            color: newColor,
+          });
+        } else {
+           const currentAverage = polygonState.currentAverage;
+           const newColor = getColorFromRules(currentAverage, polygonState.rules);
+           if(polygonState.color !== newColor) {
+              updatePolygonColor(polygonState.id, newColor);
+           }
+        }
+      } catch (error) {
+        console.error("AI service failed, using fallback:", error);
+        // Fallback logic if AI service fails
+        const average = relevantData.reduce((a, b) => a + b, 0) / relevantData.length;
         const newColor = getColorFromRules(average, polygonState.rules);
-        
         updatePolygonData(polygonState.id, {
-          rawHourlyData: aiResponse.updatedData,
+          rawHourlyData: relevantData,
           currentAverage: average,
           color: newColor,
         });
-      } else {
-         const currentAverage = polygonState.currentAverage;
-         const newColor = getColorFromRules(currentAverage, polygonState.rules);
-         if(polygonState.color !== newColor) {
-            updatePolygonColor(polygonState.id, newColor);
-         }
       }
     };
 

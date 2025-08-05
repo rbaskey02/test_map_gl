@@ -6,9 +6,11 @@ import InteractiveMap from './InteractiveMap';
 import Sidebar from './Sidebar';
 import { PanelRightOpen, PanelRightClose } from 'lucide-react';
 import { Button } from './ui/button';
+import { useInitializeWeatherData } from '@/hooks/useInitializeWeatherData';
 
 export default function Dashboard() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  useInitializeWeatherData();
 
   return (
     <div className="flex h-screen w-full flex-col bg-background text-foreground">

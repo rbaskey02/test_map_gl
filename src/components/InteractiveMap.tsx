@@ -10,20 +10,29 @@ const InteractiveMap = () => {
   const mapContainer = useRef<HTMLDivElement>(null);
   const mapRef = useRef<Map | null>(null);
   const drawRef = useRef<MapboxDraw | null>(null);
-  const { addPolygon, polygons, getPolygonColor, removePolygon, updatePolygon } = usePolygonStore();
-  const [isMapLoaded, setIsMapLoaded] = useState(false);
+  const { addPolygon, polygons, getPolygonColor, removePolygon, updatePolygon, setSelectedPolygonId } = usePolygonStore();
+  
+  // This state is crucial to ensure Mapbox GL JS is only initialized on the client side.
+  const [mapLoaded, setMapLoaded] = useState(false);
 
   useEffect(() => {
-    if (mapRef.current || !mapContainer.current) return; // initialize map only once
-
-    const mapboxToken = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
+    // Prevent map from initializing on the server
+    if (typeof window === 'undefined') return;
     
-    if (!mapboxToken || mapboxToken === 'YOUR_MAPBOX_ACCESS_TOKEN') {
+    const mapboxToken = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN;
+    if (!mapboxToken || mapboxToken === 'YOUR_MAPBOX_ACCESS_TOKEN' || mapboxToken.trim() === '') {
       console.error("Mapbox token not found or is a placeholder. Please set NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN in your .env.local file.");
+      if (mapContainer.current) {
+        mapContainer.current.innerHTML = '<div class="flex items-center justify-center h-full bg-muted-foreground/10 text-muted-foreground p-8 text-center">Map could not be loaded. Please ensure your Mapbox Access Token is configured correctly in a .env.local file.</div>';
+      }
       return;
     }
 
+    // Initialize map only once
+    if (mapRef.current || !mapContainer.current) return;
+    
     mapboxgl.accessToken = mapboxToken;
+
     mapRef.current = new mapboxgl.Map({
       container: mapContainer.current,
       style: 'mapbox://styles/mapbox/dark-v11',
@@ -42,58 +51,70 @@ const InteractiveMap = () => {
       userProperties: true,
     });
     drawRef.current = draw;
-
+    
     mapRef.current.addControl(draw, 'top-left');
 
-    const onMapLoad = () => {
-      setIsMapLoaded(true);
+    const handleMapLoad = () => {
+      setMapLoaded(true); // Signal that the map is ready
 
-      mapRef.current!.on('draw.create', (e) => {
+      mapRef.current?.on('draw.create', (e) => {
         const feature = e.features[0];
         if (feature.geometry.type === 'Polygon') {
-          if (feature.geometry.coordinates[0].length < 4) {
+           if (feature.geometry.coordinates[0].length < 4) { // 3 points + closing point
              alert("A polygon must have at least 3 points.");
              draw.delete(feature.id as string);
              return;
           }
-          if (feature.geometry.coordinates[0].length > 13) {
+          if (feature.geometry.coordinates[0].length > 13) { // 12 points + closing point
              alert("A polygon cannot have more than 12 points.");
              draw.delete(feature.id as string);
              return;
           }
           addPolygon(feature as any);
+          // Auto select the new polygon
+          const featureIds = draw.add(feature);
+          draw.changeMode('simple_select', { featureIds: [featureIds[0]] });
+          setSelectedPolygonId(feature.id as string);
         }
       });
-      mapRef.current!.on('draw.delete', (e) => {
+      
+      mapRef.current?.on('draw.delete', (e) => {
         e.features.forEach((feature) => {
           removePolygon(feature.id as string);
         });
       });
-      mapRef.current!.on('draw.update', (e) => {
+
+      mapRef.current?.on('draw.update', (e) => {
          e.features.forEach((feature) => {
            updatePolygon(feature as any);
          });
       });
+      
+      mapRef.current?.on('draw.selectionchange', (e) => {
+        if (e.features.length > 0) {
+            setSelectedPolygonId(e.features[0].id as string);
+        } else {
+            setSelectedPolygonId(null);
+        }
+      });
     };
-
-    mapRef.current.on('load', onMapLoad);
     
+    mapRef.current.on('load', handleMapLoad);
+
+    // Cleanup on unmount
     return () => {
       mapRef.current?.remove();
       mapRef.current = null;
-      setIsMapLoaded(false);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [addPolygon, removePolygon, updatePolygon]);
+  }, []); // Empty dependency array ensures this runs only once on mount
 
+  // Effect to update polygons on the map when zustand store changes
   useEffect(() => {
-    if (!isMapLoaded || !mapRef.current) return;
+    if (!mapLoaded || !mapRef.current) return;
     
     const map = mapRef.current;
-
-    // A set to keep track of polygon IDs that are currently on the map
-    const onMapPolygonIds = new Set(Array.from(map.getStyle().layers.map(l => l.id)));
-
+    
     polygons.forEach(polygon => {
       const sourceId = `polygon-source-${polygon.id}`;
       const layerId = `polygon-layer-${polygon.id}`;
@@ -102,6 +123,8 @@ const InteractiveMap = () => {
       const labelSourceId = `label-source-${polygon.id}`;
 
       const source = map.getSource(sourceId) as mapboxgl.GeoJSONSource;
+      
+      // Add or update the main polygon source
       if (source) {
         source.setData(polygon.feature);
       } else {
@@ -109,34 +132,50 @@ const InteractiveMap = () => {
           type: 'geojson',
           data: polygon.feature,
         });
+      }
 
+      // Add fill layer if it doesn't exist
+      if (!map.getLayer(layerId)) {
         map.addLayer({
           id: layerId,
           type: 'fill',
           source: sourceId,
-          paint: {
-            'fill-color': getPolygonColor(polygon.id),
-            'fill-opacity': 0.6,
-          },
+          paint: {},
         });
-
+      }
+      
+      // Add outline layer if it doesn't exist
+      if (!map.getLayer(outlineLayerId)) {
         map.addLayer({
           id: outlineLayerId,
           type: 'line',
           source: sourceId,
           paint: {
-            'line-color': '#FFF',
+            'line-color': '#FFFFFF',
             'line-width': 2,
           },
         });
-        
-        map.addSource(labelSourceId, {
-            type: 'geojson',
-            data: {
-              type: 'FeatureCollection',
-              features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: polygon.center }, properties: {} }],
-            },
-          });
+      }
+      
+      // Update fill color
+      map.setPaintProperty(layerId, 'fill-color', getPolygonColor(polygon.id));
+      map.setPaintProperty(layerId, 'fill-opacity', 0.6);
+
+      // Add or update the label source
+      const labelSource = map.getSource(labelSourceId) as mapboxgl.GeoJSONSource;
+      const labelData = {
+          type: 'Feature',
+          geometry: { type: 'Point' as const, coordinates: polygon.center },
+          properties: {},
+      };
+      if (labelSource) {
+          labelSource.setData(labelData);
+      } else {
+          map.addSource(labelSourceId, { type: 'geojson', data: labelData });
+      }
+
+      // Add label layer if it doesn't exist
+      if (!map.getLayer(labelLayerId)) {
         map.addLayer({
             id: labelLayerId,
             type: 'symbol',
@@ -147,17 +186,17 @@ const InteractiveMap = () => {
               'text-anchor': 'center',
               'text-allow-overlap': true,
               'text-ignore-placement': true,
-              'text-field': '' // Will be set below
+              'text-size': 12,
             },
             paint: {
-              'text-color': '#ffffff'
+              'text-color': '#ffffff',
+              'text-halo-color': '#000000',
+              'text-halo-width': 1,
             }
           });
       }
       
-      map.setPaintProperty(layerId, 'fill-color', getPolygonColor(polygon.id));
-
-      let labelText = `${polygon.dataSource || 'N/A'}`;
+      let labelText = `${polygon.dataSource?.replace(/_/g, ' ') || 'N/A'}`;
       if (polygon.dataStatus === 'loading') {
         labelText += '\nLoading...';
       } else if (polygon.dataStatus === 'error') {
@@ -165,23 +204,35 @@ const InteractiveMap = () => {
       } else if (polygon.dataStatus === 'success' && polygon.value !== undefined) {
         labelText += `\n${polygon.value.toFixed(2)}`;
       } else if (polygon.dataStatus === 'future') {
-        labelText += `\nFuture`;
+        labelText += `\nFuture Data`;
       }
       
-      if (map.getLayer(labelLayerId)) {
-        map.setLayoutProperty(labelLayerId, 'text-field', labelText);
-      }
-       if (map.getSource(labelSourceId) as mapboxgl.GeoJSONSource) {
-        (map.getSource(labelSourceId) as mapboxgl.GeoJSONSource).setData({
-          type: 'FeatureCollection',
-          features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: polygon.center }, properties: {} }],
-        });
-      }
-
+      map.setLayoutProperty(labelLayerId, 'text-field', labelText);
     });
-    
-  }, [polygons, isMapLoaded, getPolygonColor, updatePolygon]);
 
+    // Remove sources and layers for polygons that no longer exist
+    const currentMapSourceIds = map.getStyle().sources ? Object.keys(map.getStyle().sources) : [];
+    const polygonIdsInStore = new Set(polygons.map(p => p.id));
+    
+    currentMapSourceIds.forEach(sourceId => {
+        if (sourceId.startsWith('polygon-source-') || sourceId.startsWith('label-source-')) {
+            const id = sourceId.replace('polygon-source-', '').replace('label-source-', '');
+            if (!polygonIdsInStore.has(id)) {
+                const layerId = `polygon-layer-${id}`;
+                const outlineId = `polygon-outline-layer-${id}`;
+                const labelLayerId = `polygon-label-layer-${id}`;
+                const labelSourceId = `label-source-${id}`;
+
+                if (map.getLayer(labelLayerId)) map.removeLayer(labelLayerId);
+                if (map.getLayer(outlineId)) map.removeLayer(outlineId);
+                if (map.getLayer(layerId)) map.removeLayer(layerId);
+                if (map.getSource(labelSourceId)) map.removeSource(labelSourceId);
+                if (map.getSource(sourceId)) map.removeSource(sourceId);
+            }
+        }
+    });
+
+  }, [polygons, mapLoaded, getPolygonColor]);
 
   return <div ref={mapContainer} className="absolute inset-0" />;
 };
